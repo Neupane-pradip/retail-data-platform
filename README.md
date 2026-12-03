@@ -6,6 +6,8 @@ into validated PostgreSQL data and tested analytics models.
 The project covers ingestion, relational modelling, data quality,
 warehouse transformations, reporting, and continuous integration.
 
+![Animated architecture: CSV files are validated in Python, rejected rows go to JSON reports, valid rows load into PostgreSQL, totals are reconciled, and dbt builds and tests the warehouse; GitHub Actions runs the whole chain on every push](docs/architecture.svg)
+
 ## How it works
 
 1. Read customers, products, orders, and order items from CSV.
