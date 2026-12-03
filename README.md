@@ -22,6 +22,48 @@ warehouse transformations, reporting, and continuous integration.
 Python, PostgreSQL, Docker Compose, Psycopg, python-dotenv,
 unittest, dbt Core, Git, GitHub, and GitHub Actions.
 
+## Run it locally
+
+Requires Docker and Python 3.12 or newer. Commands are for PowerShell;
+on macOS/Linux use `cp` and `source .venv/bin/activate`.
+
+```powershell
+# 1. Settings: copy the template and choose a password
+Copy-Item .env.example .env
+
+# 2. Start PostgreSQL (the first start creates the tables)
+docker compose up -d --wait
+
+# 3. Install the pipeline dependencies
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install "psycopg[binary]>=3,<4" "python-dotenv>=1,<2"
+
+# 4. Load the sample data and check that totals match
+python src/main.py
+python src/reconcile.py
+
+# 5. Run the tests (RUN_DB_TESTS=1 includes the database tests)
+$env:RUN_DB_TESTS = "1"
+Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1])" $matches[2] } }
+python -m unittest discover -s tests
+```
+
+Build and test the dbt warehouse in a separate environment:
+
+```powershell
+python -m venv .venv-dbt
+.\.venv-dbt\Scripts\python.exe -m pip install "dbt-core==1.12.6" "dbt-postgres==1.11.0"
+Copy-Item warehouse/profiles.example.yml warehouse/profiles.yml
+.\.venv-dbt\Scripts\dbt.exe build --project-dir warehouse --profiles-dir warehouse
+```
+
+dbt reads the connection from environment variables, so run the
+`Get-Content .env` line above in the same terminal first.
+
+`docker compose down` stops the database and keeps the data;
+`docker compose down -v` also deletes it, for a fresh start.
+
 ## Source data model
 
 | Table | One row represents |
@@ -138,6 +180,9 @@ GitHub Actions is configured to:
 | warehouse/models/ | dbt staging, warehouse, and reporting models |
 | warehouse/tests/ | Custom SQL data tests |
 | .github/workflows/tests.yml | Automated checks |
+| docker-compose.yml | Local PostgreSQL with migrations applied on first start |
+| .env.example | Connection settings template |
+| warehouse/profiles.example.yml | dbt connection profile template |
 
 ## Current limitations
 

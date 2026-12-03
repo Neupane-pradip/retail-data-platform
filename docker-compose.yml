@@ -1,0 +1,36 @@
+# Local PostgreSQL for the retail pipeline.
+#
+#   docker compose up -d      start the database (first start applies the migrations)
+#   docker compose down       stop it, keeping the data
+#   docker compose down -v    stop it and delete the data, to start fresh
+#
+# Connection settings come from .env (copy .env.example); the Python
+# pipeline and dbt read the same values.
+services:
+  postgres:
+    image: postgres:18
+    container_name: retail-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-retail_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-retail_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - retail_pgdata:/var/lib/postgresql
+      # Schema migrations, run in this order on the first start only.
+      # sql/003_order_reports.sql holds report queries, not schema, so it is not run here.
+      - ./sql/001_create_orders.sql:/docker-entrypoint-initdb.d/001_create_orders.sql:ro
+      - ./sql/002_add_source_updated_at.sql:/docker-entrypoint-initdb.d/002_add_source_updated_at.sql:ro
+      - ./sql/004_create_customers.sql:/docker-entrypoint-initdb.d/004_create_customers.sql:ro
+      - ./sql/005_add_orders_customer_fk.sql:/docker-entrypoint-initdb.d/005_add_orders_customer_fk.sql:ro
+      - ./sql/006_create_products.sql:/docker-entrypoint-initdb.d/006_create_products.sql:ro
+      - ./sql/007_create_order_items.sql:/docker-entrypoint-initdb.d/007_create_order_items.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  retail_pgdata:

@@ -24,3 +24,5 @@ warehouse/dbt_packages/
 
 # Local dbt connection settings
 warehouse/profiles.yml
+# dbt anonymous user id
+warehouse/.user.yml
