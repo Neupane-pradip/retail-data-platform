@@ -212,3 +212,10 @@ automated testing, reconciliation, and continuous integration.
 - More complete correction policies.
 - Monitoring, log rotation, and run identifiers.
 - Separate database roles with narrower permissions.
+
+## AI assistance
+
+Parts of this project were developed with help from Claude, Anthropic's AI coding assistant:
+
+- the Docker Compose setup and the local run instructions
+- the architecture diagram
