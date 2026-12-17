@@ -41,9 +41,10 @@ def load_orders(orders: list[dict]) -> int:
         connect_timeout=10,
     ) as connection:
         with connection.cursor() as cursor:
-            for order in orders:
-                cursor.execute(
-                    UPSERT_ORDER_SQL,
+            # One batched round trip instead of one per row; rowcount sums all rows.
+            cursor.executemany(
+                UPSERT_ORDER_SQL,
+                [
                     (
                         order["order_id"],
                         order["customer_id"],
@@ -51,9 +52,11 @@ def load_orders(orders: list[dict]) -> int:
                         order["total_amount"],
                         order["status"],
                         order["source_updated_at"],
-                    ),
-                )
+                    )
+                    for order in orders
+                ],
+            )
 
-                changed_count += cursor.rowcount
+            changed_count = cursor.rowcount
 
     return changed_count

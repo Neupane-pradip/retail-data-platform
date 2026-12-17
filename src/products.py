@@ -73,26 +73,29 @@ def load_products(products: list[dict]) -> int:
         connect_timeout=10,
     ) as connection:
         with connection.cursor() as cursor:
-            for product in products:
-                cursor.execute(
-                    """
-                    INSERT INTO public.products (
-                        product_id,
-                        product_name,
-                        category,
-                        current_price
-                    )
-                    VALUES (%s, %s, %s, %s)
-                    ON CONFLICT (product_id) DO NOTHING;
-                    """,
+            # One batched round trip instead of one per row; rowcount sums all rows.
+            cursor.executemany(
+                """
+                INSERT INTO public.products (
+                    product_id,
+                    product_name,
+                    category,
+                    current_price
+                )
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (product_id) DO NOTHING;
+                """,
+                [
                     (
                         product["product_id"],
                         product["product_name"],
                         product["category"],
                         product["current_price"],
-                    ),
-                )
+                    )
+                    for product in products
+                ],
+            )
 
-                inserted_count += cursor.rowcount
+            inserted_count = cursor.rowcount
 
     return inserted_count

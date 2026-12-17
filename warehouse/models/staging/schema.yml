@@ -73,6 +73,12 @@ models:
                   - completed
                   - cancelled
                   - refunded
+                  - created
+                  - approved
+                  - processing
+                  - invoiced
+                  - shipped
+                  - unavailable
 
       - name: source_updated_at
         data_tests:

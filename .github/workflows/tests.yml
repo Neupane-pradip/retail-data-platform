@@ -72,7 +72,8 @@ jobs:
             sql/004_create_customers.sql \
             sql/005_add_orders_customer_fk.sql \
             sql/006_create_products.sql \
-            sql/007_create_order_items.sql
+            sql/007_create_order_items.sql \
+            sql/008_allow_olist_statuses.sql
           do
             echo "Applying $migration"
 
