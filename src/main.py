@@ -23,7 +23,7 @@ from products import (
     read_products,
     validate_product,
 )
-from reject import save_rejections
+from reject import save_rejections, store_rejections
 from validate import validate_order
 
 
@@ -80,6 +80,7 @@ def process_dataset(
             valid_records.append(record)
 
     save_rejections(rejected_records, rejection_path)
+    store_rejections(name, rejected_records, raw_record_key)
 
     logger.info("%s read: %s", name.capitalize(), len(rows))
     logger.info("Valid %s: %s", name, len(valid_records))
