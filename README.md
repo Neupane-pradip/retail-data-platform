@@ -7,7 +7,7 @@
 - **Problem:** Raw retail data contains errors that break reporting.
 - **Built:** Validated ingestion → PostgreSQL → dbt warehouse, with CI.
 - **Proof:** 109k real order lines loaded in 38 s; 576 orders with
-  mismatched payments caught; 59 dbt tests pass.
+  mismatched payments caught; 66 dbt tests pass.
   See [Run it on real data](#run-it-on-real-data-olist).
 
 A data engineering learning project. It runs on a small sample dataset
@@ -21,10 +21,12 @@ continuous integration.
 ## How it works
 
 1. Read customers, products, orders, and order items from CSV.
-2. Validate records and save rejection reasons.
+2. Validate records and save rejection reasons to JSON reports and a
+   `rejections` table.
 3. Load valid records into PostgreSQL.
 4. Check that order totals match their item totals.
-5. Build staging views, dimensions, a fact table, and a sales report with dbt.
+5. Build staging views, dimensions, a fact table, a sales report, and a
+   rejection-count report with dbt.
 6. Test the data and reconcile reporting totals.
 
 ## Tools
@@ -129,8 +131,21 @@ Why the 2,794 orders were rejected:
 - 1,442: every item pointed to one of the 610 products rejected for
   having no category
 
-Load time: about 40 s. The 59 dbt tests pass on the 109,492-row
+Load time: about 40 s. The 66 dbt tests pass on the 109,492-row
 fact table.
+
+The same breakdown is in the warehouse as `analytics.rpt_rejection_counts`.
+Values inside each reason, such as IDs and amounts, are replaced with `?`
+so that rows group by rule:
+
+| dataset | reason | rejected_count |
+|---|---|---:|
+| order_items | product_id ? is not an accepted product | 1,603 |
+| order_items | order_id ? is not an accepted order | 1,555 |
+| orders | order has no accepted items | 2,164 |
+| orders | total_amount ? does not match item total ? | 629 |
+| orders | total_amount is missing or empty | 1 |
+| products | category is missing or empty | 610 |
 
 ## Source data model
 

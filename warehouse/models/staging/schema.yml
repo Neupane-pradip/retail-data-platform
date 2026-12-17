@@ -115,3 +115,14 @@ models:
       - name: unit_price_eur
         data_tests:
           - not_null
+  - name: stg_rejections
+    description: "One row per rejected source record from the latest run of each dataset."
+
+    columns:
+      - name: dataset
+        data_tests:
+          - not_null
+
+      - name: reason
+        data_tests:
+          - not_null

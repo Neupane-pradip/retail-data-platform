@@ -35,3 +35,27 @@ models:
       - name: completed_sales_eur
         data_tests:
           - not_null
+  - name: rpt_rejection_counts
+    description: >
+      Rejected source records from the latest pipeline run, counted per
+      dataset and rejection rule. One row per dataset and reason.
+
+    columns:
+      - name: dataset
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - customers
+                  - products
+                  - orders
+                  - order_items
+
+      - name: reason
+        data_tests:
+          - not_null
+
+      - name: rejected_count
+        data_tests:
+          - not_null
