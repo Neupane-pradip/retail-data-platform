@@ -2,7 +2,11 @@ from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 
-ALLOWED_STATUSES = {"completed", "cancelled", "refunded"}
+# Final states, plus the in-flight states real (Olist) orders pass through.
+ALLOWED_STATUSES = {
+    "completed", "cancelled", "refunded",
+    "created", "approved", "processing", "invoiced", "shipped", "unavailable",
+}
 
 
 def validate_order(row: dict[str, str]) -> dict:
@@ -58,7 +62,7 @@ def validate_order(row: dict[str, str]) -> dict:
 
     if status not in ALLOWED_STATUSES:
         raise ValueError(
-            "status must be completed, cancelled, or refunded"
+            "status must be one of: " + ", ".join(sorted(ALLOWED_STATUSES))
         )
 
     timestamp_text = cleaned["source_updated_at"]

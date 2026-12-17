@@ -111,30 +111,33 @@ def load_order_items(items: list[dict]) -> int:
         connect_timeout=10,
     ) as connection:
         with connection.cursor() as cursor:
-            for item in items:
-                cursor.execute(
-                    """
-                    INSERT INTO public.order_items (
-                        order_id,
-                        line_number,
-                        product_id,
-                        quantity,
-                        unit_price
-                    )
-                    VALUES (%s, %s, %s, %s, %s)
+            # One batched round trip instead of one per row; rowcount sums all rows.
+            cursor.executemany(
+                """
+                INSERT INTO public.order_items (
+                    order_id,
+                    line_number,
+                    product_id,
+                    quantity,
+                    unit_price
+                )
+                VALUES (%s, %s, %s, %s, %s)
 
-                    ON CONFLICT (order_id, line_number)
-                    DO NOTHING;
-                    """,
+                ON CONFLICT (order_id, line_number)
+                DO NOTHING;
+                """,
+                [
                     (
                         item["order_id"],
                         item["line_number"],
                         item["product_id"],
                         item["quantity"],
                         item["unit_price"],
-                    ),
-                )
+                    )
+                    for item in items
+                ],
+            )
 
-                inserted_count += cursor.rowcount
+            inserted_count = cursor.rowcount
 
     return inserted_count

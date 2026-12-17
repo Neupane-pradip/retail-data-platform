@@ -89,7 +89,7 @@ class TestValidateOrder(unittest.TestCase):
 
         with self.assertRaisesRegex(
             ValueError,
-            "status must be completed, cancelled, or refunded",
+            "status must be one of",
         ):
             validate_order(row)
 

@@ -64,6 +64,64 @@ dbt reads the connection from environment variables, so run the
 `docker compose down` stops the database and keeps the data;
 `docker compose down -v` also deletes it, for a fresh start.
 
+## Run it on real data (Olist)
+
+The sample CSVs are tiny. The pipeline also runs on the
+[Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce):
+about 100k real, anonymised marketplace orders from 2016–2018.
+Data by Olist, licensed CC BY-NC-SA 4.0. It is not stored in this repository.
+
+```powershell
+# Download and unpack (about 45 MB)
+Invoke-WebRequest https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce -OutFile data/olist-source.zip
+Expand-Archive data/olist-source.zip -DestinationPath data/olist-source
+
+# Convert to the pipeline's CSV format (writes data/olist/), then load
+python src/olist.py data/olist-source
+$env:RAW_DATA_DIR = "data/olist"
+python src/main.py
+python src/reconcile.py
+```
+
+Start from an empty database (`docker compose down -v`) so sample rows
+are not mixed in. Run `Remove-Item env:RAW_DATA_DIR` to go back to the sample data.
+
+How Olist maps onto the model:
+
+- **Order total** is the sum of the customer's payments, which is
+  independent of the items. An order whose payments do not equal its
+  items is rejected at ingestion with both amounts in the report, so
+  only consistent orders reach the warehouse.
+- **Line price** is item price plus freight, because payments include
+  shipping. Each Olist item row is one unit, so quantity is 1.
+- **Status:** `delivered` → `completed` and `canceled` → `cancelled`.
+  In-flight states such as `shipped` and `invoiced` are kept as they are.
+- **Names:** Olist publishes no customer or product names, so the
+  customer's stable ID and the product ID stand in for them.
+  The product price is its latest sale price.
+- **Amounts** are in Brazilian reais (BRL), although the dbt columns
+  are named `_eur`.
+
+Last full run:
+
+| | Read | Loaded | Rejected | Main reason |
+|---|---:|---:|---:|---|
+| Customers | 99,441 | 99,441 | 0 | |
+| Products | 32,951 | 32,341 | 610 | no category |
+| Orders | 99,441 | 96,647 | 2,794 | see below |
+| Order items | 112,650 | 109,492 | 3,158 | product or order was rejected |
+
+Why the 2,794 orders were rejected:
+
+- 576: payments do not equal the items plus freight
+- 775: no items in the source
+- 1: no payment
+- 1,442: every item pointed to one of the 610 products rejected for
+  having no category
+
+Load time: about 40 s. The 59 dbt tests pass on the 109,492-row
+fact table.
+
 ## Source data model
 
 | Table | One row represents |

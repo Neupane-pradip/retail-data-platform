@@ -26,6 +26,7 @@ services:
       - ./sql/005_add_orders_customer_fk.sql:/docker-entrypoint-initdb.d/005_add_orders_customer_fk.sql:ro
       - ./sql/006_create_products.sql:/docker-entrypoint-initdb.d/006_create_products.sql:ro
       - ./sql/007_create_order_items.sql:/docker-entrypoint-initdb.d/007_create_order_items.sql:ro
+      - ./sql/008_allow_olist_statuses.sql:/docker-entrypoint-initdb.d/008_allow_olist_statuses.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

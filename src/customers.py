@@ -49,24 +49,27 @@ def load_customers(customers: list[dict[str, str]]) -> int:
         connect_timeout=10,
     ) as connection:
         with connection.cursor() as cursor:
-            for customer in customers:
-                cursor.execute(
-                    """
-                    INSERT INTO public.customers (
-                        customer_id,
-                        customer_name,
-                        city
-                    )
-                    VALUES (%s, %s, %s)
-                    ON CONFLICT (customer_id) DO NOTHING;
-                    """,
+            # One batched round trip instead of one per row; rowcount sums all rows.
+            cursor.executemany(
+                """
+                INSERT INTO public.customers (
+                    customer_id,
+                    customer_name,
+                    city
+                )
+                VALUES (%s, %s, %s)
+                ON CONFLICT (customer_id) DO NOTHING;
+                """,
+                [
                     (
                         customer["customer_id"],
                         customer["customer_name"],
                         customer["city"],
-                    ),
-                )
+                    )
+                    for customer in customers
+                ],
+            )
 
-                inserted_count += cursor.rowcount
+            inserted_count = cursor.rowcount
 
     return inserted_count
