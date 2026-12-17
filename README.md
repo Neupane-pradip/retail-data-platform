@@ -1,10 +1,20 @@
 ﻿# Retail Data Platform
 
-A data engineering learning project that turns synthetic retail CSV files
-into validated PostgreSQL data and tested analytics models.
+[![Pipeline tests](https://github.com/Neupane-pradip/retail-data-platform/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Neupane-pradip/retail-data-platform/actions/workflows/tests.yml)
 
-The project covers ingestion, relational modelling, data quality,
-warehouse transformations, reporting, and continuous integration.
+**Python, PostgreSQL, dbt, Docker, GitHub Actions**
+
+- **Problem:** Raw retail data contains errors that break reporting.
+- **Built:** Validated ingestion → PostgreSQL → dbt warehouse, with CI.
+- **Proof:** 109k real order lines loaded in 38 s; 576 orders with
+  mismatched payments caught; 59 dbt tests pass.
+  See [Run it on real data](#run-it-on-real-data-olist).
+
+A data engineering learning project. It runs on a small sample dataset
+and on the real [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+e-commerce dataset (about 100k orders). It covers ingestion, relational
+modelling, data quality, warehouse transformations, reporting, and
+continuous integration.
 
 ![Animated architecture: CSV files are validated in Python, rejected rows go to JSON reports, valid rows load into PostgreSQL, totals are reconciled, and dbt builds and tests the warehouse; GitHub Actions runs the whole chain on every push](docs/architecture.svg)
 
