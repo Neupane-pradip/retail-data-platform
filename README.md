@@ -1,4 +1,4 @@
-﻿# Retail Data Platform
+# Retail Data Platform
 
 [![Pipeline tests](https://github.com/Neupane-pradip/retail-data-platform/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Neupane-pradip/retail-data-platform/actions/workflows/tests.yml)
 
@@ -6,7 +6,7 @@
 
 - **Problem:** Raw retail data contains errors that break reporting.
 - **Built:** Validated ingestion → PostgreSQL → dbt warehouse, with CI.
-- **Proof:** 109k real order lines loaded in 38 s; 576 orders with
+- **Proof:** 111k real order lines loaded in 35 s; 576 orders with
   mismatched payments caught; 66 dbt tests pass.
   See [Run it on real data](#run-it-on-real-data-olist).
 
@@ -118,19 +118,20 @@ Last full run:
 | | Read | Loaded | Rejected | Main reason |
 |---|---:|---:|---:|---|
 | Customers | 99,441 | 99,441 | 0 | |
-| Products | 32,951 | 32,341 | 610 | no category |
-| Orders | 99,441 | 96,647 | 2,794 | see below |
-| Order items | 112,650 | 109,492 | 3,158 | product or order was rejected |
+| Products | 32,951 | 32,951 | 0 | |
+| Orders | 99,441 | 98,089 | 1,352 | see below |
+| Order items | 112,650 | 111,158 | 1,492 | order was rejected |
 
-Why the 2,794 orders were rejected:
+Why the 1,352 orders were rejected:
 
 - 576: payments do not equal the items plus freight
 - 775: no items in the source
 - 1: no payment
-- 1,442: every item pointed to one of the 610 products rejected for
-  having no category
 
-Load time: about 40 s. The 66 dbt tests pass on the 109,492-row
+610 products have no category in the source. They are loaded with the
+category `unknown`, which keeps the 1,442 orders that contain them.
+
+Load time: about 35 s. The 66 dbt tests pass on the 111,158-row
 fact table.
 
 The same breakdown is in the warehouse as `analytics.rpt_rejection_counts`.
@@ -139,12 +140,10 @@ so that rows group by rule:
 
 | dataset | reason | rejected_count |
 |---|---|---:|
-| order_items | product_id ? is not an accepted product | 1,603 |
-| order_items | order_id ? is not an accepted order | 1,555 |
-| orders | order has no accepted items | 2,164 |
-| orders | total_amount ? does not match item total ? | 629 |
+| order_items | order_id ? is not an accepted order | 1,492 |
+| orders | order has no accepted items | 775 |
+| orders | total_amount ? does not match item total ? | 576 |
 | orders | total_amount is missing or empty | 1 |
-| products | category is missing or empty | 610 |
 
 ## Source data model
 
