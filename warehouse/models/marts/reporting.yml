@@ -32,7 +32,7 @@ models:
         data_tests:
           - not_null
 
-      - name: completed_sales_eur
+      - name: completed_sales
         data_tests:
           - not_null
   - name: rpt_rejection_counts

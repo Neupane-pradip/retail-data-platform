@@ -7,8 +7,8 @@ select
     o.order_status,
     o.source_updated_at,
     i.quantity,
-    i.unit_price_eur,
-    i.quantity * i.unit_price_eur as line_value_eur
+    i.unit_price,
+    i.quantity * i.unit_price as line_value
 
 from {{ ref('stg_order_items') }} as i
 

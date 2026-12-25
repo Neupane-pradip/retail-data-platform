@@ -1,12 +1,12 @@
 with reported as (
     select
-        coalesce(sum(completed_sales_eur), 0) as reported_total
+        coalesce(sum(completed_sales), 0) as reported_total
     from {{ ref('rpt_product_sales') }}
 ),
 
 expected as (
     select
-        coalesce(sum(order_amount_eur), 0) as expected_total
+        coalesce(sum(order_amount), 0) as expected_total
     from {{ ref('stg_orders') }}
     where order_status = 'completed'
 )

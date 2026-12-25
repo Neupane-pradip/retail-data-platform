@@ -4,7 +4,7 @@ select
     p.category,
     count(distinct f.order_id) as completed_order_count,
     sum(f.quantity) as units_sold,
-    sum(f.line_value_eur) as completed_sales_eur
+    sum(f.line_value) as completed_sales
 
 from {{ ref('fct_order_items') }} as f
 
