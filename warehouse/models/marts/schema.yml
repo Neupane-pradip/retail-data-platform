@@ -35,7 +35,7 @@ models:
         data_tests:
           - not_null
 
-      - name: current_price_eur
+      - name: current_price
         data_tests:
           - not_null
 
@@ -95,10 +95,10 @@ models:
         data_tests:
           - not_null
 
-      - name: unit_price_eur
+      - name: unit_price
         data_tests:
           - not_null
 
-      - name: line_value_eur
+      - name: line_value
         data_tests:
           - not_null

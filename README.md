@@ -111,8 +111,7 @@ How Olist maps onto the model:
 - **Names:** Olist publishes no customer or product names, so the
   customer's stable ID and the product ID stand in for them.
   The product price is its latest sale price.
-- **Amounts** are in Brazilian reais (BRL), although the dbt columns
-  are named `_eur`.
+- **Amounts** are in Brazilian reais (BRL).
 
 Last full run:
 
@@ -221,15 +220,15 @@ and an unsupported status.
 
 | Order-status total | Value |
 |---|---:|
-| Completed | €199.99 |
-| Refunded | €74.90 |
-| Cancelled | €35.50 |
-| All statuses | €310.39 |
+| Completed | 199.99 |
+| Refunded | 74.90 |
+| Cancelled | 35.50 |
+| All statuses | 310.39 |
 
 All five order totals match their item totals.
 
 The product-sales report uses historical selling prices and includes
-only orders currently marked completed. Its total reconciles to €199.99.
+only orders currently marked completed. Its total reconciles to 199.99.
 
 These values are order-status measures, not accounting revenue or
 payment-event history.

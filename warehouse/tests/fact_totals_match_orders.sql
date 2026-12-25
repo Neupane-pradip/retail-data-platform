@@ -1,15 +1,15 @@
 with fact_totals as (
     select
         order_id,
-        sum(line_value_eur) as fact_amount_eur
+        sum(line_value) as fact_amount
     from {{ ref('fct_order_items') }}
     group by order_id
 )
 
 select
     o.order_id,
-    o.order_amount_eur,
-    f.fact_amount_eur
+    o.order_amount,
+    f.fact_amount
 
 from {{ ref('stg_orders') }} as o
 
@@ -18,4 +18,4 @@ left join fact_totals as f
 
 where
     f.order_id is null
-    or o.order_amount_eur <> f.fact_amount_eur
+    or o.order_amount <> f.fact_amount

@@ -2,7 +2,7 @@
 SELECT
     status,
     COUNT(*) AS order_count,
-    SUM(total_amount) AS order_value_eur
+    SUM(total_amount) AS order_value
 FROM public.orders
 GROUP BY status
 ORDER BY status;
@@ -30,14 +30,14 @@ SELECT
             WHERE status = 'completed'
         ),
         0
-    ) AS completed_value_eur,
+    ) AS completed_value,
 
     COALESCE(
         SUM(total_amount) FILTER (
             WHERE status = 'refunded'
         ),
         0
-    ) AS refunded_value_eur
+    ) AS refunded_value
 
 FROM public.orders
 GROUP BY order_date
@@ -48,7 +48,7 @@ ORDER BY order_date;
 SELECT
     COUNT(*) AS total_orders,
     COUNT(DISTINCT customer_id) AS distinct_customers,
-    SUM(total_amount) AS total_order_value_eur,
+    SUM(total_amount) AS total_order_value,
 
     COUNT(*) FILTER (
         WHERE source_updated_at IS NULL
