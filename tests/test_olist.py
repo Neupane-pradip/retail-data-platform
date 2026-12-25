@@ -6,6 +6,7 @@ from src.olist import (
     convert_products,
     to_local_iso,
 )
+from src.products import validate_product
 from src.validate import validate_order
 
 
@@ -61,22 +62,37 @@ class TestOlistConversion(unittest.TestCase):
         self.assertEqual(item["quantity"], "1")
         self.assertEqual(item["line_number"], "2")
 
-    def test_product_uses_latest_sale_price_and_keeps_empty_category(self):
+    def test_product_uses_latest_sale_price_and_translated_category(self):
         items = [
             {"product_id": "p1", "shipping_limit_date": "2018-01-01 00:00:00", "price": "20.00"},
             {"product_id": "p1", "shipping_limit_date": "2017-01-01 00:00:00", "price": "10.00"},
         ]
         rows = [
             {"product_id": "p1", "product_category_name": "beleza_saude"},
-            {"product_id": "p2", "product_category_name": ""},
+            {"product_id": "p2", "product_category_name": "moveis"},
         ]
 
         p1, p2 = convert_products(rows, items, {"beleza_saude": "health_beauty"})
 
         self.assertEqual(p1["current_price"], "20.00")
         self.assertEqual(p1["category"], "health_beauty")
-        self.assertEqual(p2["category"], "")
+        # No translation: the source name is kept. No sale: no price.
+        self.assertEqual(p2["category"], "moveis")
         self.assertEqual(p2["current_price"], "")
+
+    def test_product_without_category_becomes_unknown_and_passes_validation(self):
+        items = [
+            {"product_id": "p1", "shipping_limit_date": "2018-01-01 00:00:00", "price": "20.00"},
+        ]
+
+        for blank in ("", "  "):
+            with self.subTest(category=blank):
+                [product] = convert_products(
+                    [{"product_id": "p1", "product_category_name": blank}], items, {}
+                )
+
+                self.assertEqual(product["category"], "unknown")
+                validate_product(product)
 
 
 if __name__ == "__main__":

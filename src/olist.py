@@ -3,7 +3,8 @@
 Usage: python src/olist.py <folder with the Olist CSVs> [output folder]
 
 Values are mapped, not cleaned: bad source values stay bad, so the
-pipeline's validators reject them with a reason.
+pipeline's validators reject them with a reason. One exception: a product
+without a category gets "unknown", so its orders are not lost with it.
 """
 
 import csv
@@ -19,6 +20,8 @@ DEFAULT_OUTPUT = PROJECT_ROOT / "data" / "olist"
 
 # Olist timestamps are local São Paulo time without an offset.
 OLIST_TIMEZONE = ZoneInfo("America/Sao_Paulo")
+
+UNKNOWN_CATEGORY = "unknown"
 
 STATUS_MAP = {"delivered": "completed", "canceled": "cancelled"}
 
@@ -88,7 +91,8 @@ def convert_products(
             "product_name": row["product_id"],  # Olist publishes no product names
             "category": translations.get(
                 row["product_category_name"], row["product_category_name"]
-            ),
+            ).strip()
+            or UNKNOWN_CATEGORY,
             "current_price": latest_sale.get(row["product_id"], ""),
         }
         for row in rows
