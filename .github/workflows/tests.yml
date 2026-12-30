@@ -74,7 +74,8 @@ jobs:
             sql/006_create_products.sql \
             sql/007_create_order_items.sql \
             sql/008_allow_olist_statuses.sql \
-            sql/009_create_rejections.sql
+            sql/009_create_rejections.sql \
+            sql/010_add_rejection_rule.sql
           do
             echo "Applying $migration"
 

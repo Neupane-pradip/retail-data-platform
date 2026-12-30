@@ -64,6 +64,13 @@ class TestValidateCustomer(unittest.TestCase):
                     ):
                         validate_customer(row)
 
+    def test_nul_character_is_rejected(self):
+        row = make_valid_customer()
+        row["city"] = "Tam\0pere"
+
+        with self.assertRaisesRegex(ValueError, "city contains a NUL character"):
+            validate_customer(row)
+
     def test_non_string_values_are_rejected(self):
         for field in ("customer_id", "customer_name", "city"):
             for value in (None, 123):

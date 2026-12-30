@@ -1,8 +1,7 @@
--- Words containing a digit are record values (IDs, amounts), so replacing
--- them with '?' groups rejections by rule instead of by record.
+-- The rule has no IDs or amounts in it, so this counts per rule, not per record.
 select
     dataset,
-    regexp_replace(reason, '\S*[0-9]\S*', '?', 'g') as reason,
+    rule as reason,
     count(*) as rejected_count
 
 from {{ ref('stg_rejections') }}

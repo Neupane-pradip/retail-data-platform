@@ -104,6 +104,13 @@ dbt reads the connection from environment variables, so run the
 `docker compose down` stops the database and keeps the data;
 `docker compose down -v` also deletes it, for a fresh start.
 
+The first start runs the files in `sql/`. If you already have a database and
+a newer version adds a file there, run that file once, for example:
+
+```powershell
+Get-Content sql/010_add_rejection_rule.sql | docker exec -i retail-postgres sh -c 'psql -v ON_ERROR_STOP=1 -U $POSTGRES_USER -d $POSTGRES_DB'
+```
+
 ## Run it on real data (Olist)
 
 The sample CSVs are tiny. The pipeline also runs on the

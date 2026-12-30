@@ -28,6 +28,18 @@ def save_rejections(
         )
         file.write("\n")
 
+
+def replace_nul(value):
+    """Copy a raw record without NUL characters, which JSONB cannot store."""
+    if isinstance(value, str):
+        return value.replace("\0", "\ufffd")
+    if isinstance(value, list):
+        return [replace_nul(item) for item in value]
+    if isinstance(value, dict):
+        return {replace_nul(key): replace_nul(item) for key, item in value.items()}
+    return value
+
+
 def store_rejections(
     dataset: str,
     rejected_records: list[dict],
@@ -46,16 +58,18 @@ def store_rejections(
                     dataset,
                     record_number,
                     reason,
+                    rule,
                     raw_record
                 )
-                VALUES (%s, %s, %s, %s);
+                VALUES (%s, %s, %s, %s, %s);
                 """,
                 [
                     (
                         dataset,
                         record["record_number"],
                         record["reason"],
-                        Jsonb(record[raw_record_key]),
+                        record["rule"],
+                        Jsonb(replace_nul(record[raw_record_key])),
                     )
                     for record in rejected_records
                 ],

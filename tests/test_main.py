@@ -94,6 +94,27 @@ class TestRunPipeline(unittest.TestCase):
         self.assertEqual(len(self.loaded["order_items"]), 10)
         self.assertEqual(len(self.rejected["order_items"]), 1)
 
+    def test_rejections_of_one_rule_share_it_whatever_the_ids_look_like(self):
+        with (self.raw / "order_items.csv").open("a", encoding="utf-8") as file:
+            file.write("\nORD001,8,ABC,1,1.00\nORD001,9,SKU 12,1,1.00\n")
+
+        main.run_pipeline()
+
+        self.assertEqual(
+            [(r["reason"], r["rule"]) for r in self.rejected["order_items"]],
+            [
+                (
+                    f"product_id {product_id} is not an accepted product",
+                    "product_id is not an accepted product",
+                )
+                for product_id in ("ABC", "SKU 12")
+            ],
+        )
+        # Rules without values in the message use the message itself.
+        self.assertEqual(
+            self.rejected["orders"][0]["rule"], "total_amount must not be negative"
+        )
+
     def test_file_without_valid_records_stops_the_run(self):
         self.edit("orders.csv", "order_id,", "id,")
 
