@@ -64,6 +64,16 @@ class TestValidateCustomer(unittest.TestCase):
                     ):
                         validate_customer(row)
 
+    def test_extra_values_are_rejected_unless_blank(self):
+        # csv.DictReader stores values beyond the header under None.
+        row = {**make_valid_customer(), None: ["Tampere"]}
+
+        with self.assertRaisesRegex(ValueError, "more values than the header"):
+            validate_customer(row)
+
+        row[None] = ["", ""]
+        self.assertEqual(validate_customer(row), make_valid_customer())
+
     def test_nul_character_is_rejected(self):
         row = make_valid_customer()
         row["city"] = "Tam\0pere"

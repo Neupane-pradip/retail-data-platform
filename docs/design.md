@@ -67,8 +67,9 @@ When a newer order version is accepted, its stored lines are deleted and the
 lines from the same delivery are loaded. Lines of unchanged or skipped orders
 are kept as they are.
 
-A line repeated within one file is rejected after its first valid copy, so it
-is not counted twice in the order total.
+A row repeated within one file is rejected after its first valid copy. For
+orders, only the same order with the same update time is a repeat. This way a
+repeated line is not counted twice in the order total.
 
 ## Analytics warehouse
 

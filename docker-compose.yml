@@ -19,17 +19,9 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - retail_pgdata:/var/lib/postgresql
-      # Schema migrations, run in this order on the first start only.
-      # sql/003_order_reports.sql holds report queries, not schema, so it is not run here.
-      - ./sql/001_create_orders.sql:/docker-entrypoint-initdb.d/001_create_orders.sql:ro
-      - ./sql/002_add_source_updated_at.sql:/docker-entrypoint-initdb.d/002_add_source_updated_at.sql:ro
-      - ./sql/004_create_customers.sql:/docker-entrypoint-initdb.d/004_create_customers.sql:ro
-      - ./sql/005_add_orders_customer_fk.sql:/docker-entrypoint-initdb.d/005_add_orders_customer_fk.sql:ro
-      - ./sql/006_create_products.sql:/docker-entrypoint-initdb.d/006_create_products.sql:ro
-      - ./sql/007_create_order_items.sql:/docker-entrypoint-initdb.d/007_create_order_items.sql:ro
-      - ./sql/008_allow_olist_statuses.sql:/docker-entrypoint-initdb.d/008_allow_olist_statuses.sql:ro
-      - ./sql/009_create_rejections.sql:/docker-entrypoint-initdb.d/009_create_rejections.sql:ro
-      - ./sql/010_add_rejection_rule.sql:/docker-entrypoint-initdb.d/010_add_rejection_rule.sql:ro
+      # Schema migrations, run in name order on the first start only.
+      # Subfolders, such as sql/reports, are not run.
+      - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
