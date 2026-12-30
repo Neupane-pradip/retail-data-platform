@@ -1,7 +1,5 @@
-import os
-from decimal import Decimal, InvalidOperation
-
-import psycopg
+from src.database import connect
+from src.fields import parse_money, require_fields
 
 
 def validate_product(row: dict[str, str]) -> dict:
@@ -13,38 +11,13 @@ def validate_product(row: dict[str, str]) -> dict:
         "current_price",
     )
 
-    cleaned = {}
-
-    for field in required_fields:
-        value = row.get(field)
-
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{field} is missing or empty")
-
-        cleaned[field] = value.strip()
-
-    try:
-        price = Decimal(cleaned["current_price"])
-    except InvalidOperation:
-        raise ValueError("current_price must be a number") from None
-
-    if not price.is_finite():
-        raise ValueError("current_price must be finite")
-
-    if price < 0:
-        raise ValueError("current_price must not be negative")
-
-    if price > Decimal("9999999999.99"):
-        raise ValueError("current_price exceeds the supported maximum")
-
-    if price % Decimal("0.01") != 0:
-        raise ValueError("current_price must represent whole cents")
+    cleaned = require_fields(row, required_fields)
 
     return {
         "product_id": cleaned["product_id"],
         "product_name": cleaned["product_name"],
         "category": cleaned["category"],
-        "current_price": price,
+        "current_price": parse_money(cleaned["current_price"], "current_price"),
     }
 
 
@@ -52,14 +25,7 @@ def load_products(products: list[dict]) -> int:
     """Insert new products in one transaction."""
     inserted_count = 0
 
-    with psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    ) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             # One batched round trip instead of one per row; rowcount sums all rows.
             cursor.executemany(

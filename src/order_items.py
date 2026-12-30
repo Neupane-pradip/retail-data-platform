@@ -1,11 +1,8 @@
-import os
-from decimal import Decimal, InvalidOperation
-
-import psycopg
+from src.database import connect
+from src.fields import parse_money, require_fields
 
 
 MAX_INTEGER = 2147483647
-MAX_PRICE = Decimal("9999999999.99")
 
 
 def parse_positive_integer(value: str, field: str) -> int:
@@ -40,15 +37,7 @@ def validate_order_item(row: dict[str, str]) -> dict:
         "unit_price",
     )
 
-    cleaned = {}
-
-    for field in required_fields:
-        value = row.get(field)
-
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{field} is missing or empty")
-
-        cleaned[field] = value.strip()
+    cleaned = require_fields(row, required_fields)
 
     line_number = parse_positive_integer(
         cleaned["line_number"],
@@ -60,29 +49,12 @@ def validate_order_item(row: dict[str, str]) -> dict:
         "quantity",
     )
 
-    try:
-        unit_price = Decimal(cleaned["unit_price"])
-    except InvalidOperation:
-        raise ValueError("unit_price must be a number") from None
-
-    if not unit_price.is_finite():
-        raise ValueError("unit_price must be finite")
-
-    if unit_price < 0:
-        raise ValueError("unit_price must not be negative")
-
-    if unit_price > MAX_PRICE:
-        raise ValueError("unit_price exceeds the supported maximum")
-
-    if unit_price % Decimal("0.01") != 0:
-        raise ValueError("unit_price must represent whole cents")
-
     return {
         "order_id": cleaned["order_id"],
         "line_number": line_number,
         "product_id": cleaned["product_id"],
         "quantity": quantity,
-        "unit_price": unit_price,
+        "unit_price": parse_money(cleaned["unit_price"], "unit_price"),
     }
 
 
@@ -94,14 +66,7 @@ def load_order_items(items: list[dict]) -> int:
     """
     inserted_count = 0
 
-    with psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    ) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 """

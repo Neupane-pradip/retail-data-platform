@@ -48,7 +48,7 @@ python -m pip install "psycopg[binary]>=3,<4" "python-dotenv>=1,<2"
 
 # 4. Load the sample data and check that totals match
 python -m src.main
-python src/reconcile.py
+python -m src.reconcile
 
 # 5. Run the tests (RUN_DB_TESTS=1 includes the database tests)
 $env:RUN_DB_TESTS = "1"
@@ -84,14 +84,15 @@ Invoke-WebRequest https://www.kaggle.com/api/v1/datasets/download/olistbr/brazil
 Expand-Archive data/olist-source.zip -DestinationPath data/olist-source
 
 # Convert to the pipeline's CSV format (writes data/olist/), then load
-python src/olist.py data/olist-source
+python -m src.olist data/olist-source
 $env:RAW_DATA_DIR = "data/olist"
 python -m src.main
-python src/reconcile.py
+python -m src.reconcile
 ```
 
 Start from an empty database (`docker compose down -v`) so sample rows
 are not mixed in. Run `Remove-Item env:RAW_DATA_DIR` to go back to the sample data.
+To keep the setting, put `RAW_DATA_DIR=data/olist` in `.env` instead.
 
 ### Results of the last full run
 

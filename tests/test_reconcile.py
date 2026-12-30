@@ -19,21 +19,8 @@ class TestReconciliation(unittest.TestCase):
         cursor.fetchall.return_value = failures
         cursor.fetchone.return_value = (order_count,)
 
-        with patch(
-            "src.reconcile.psycopg.connect",
-            return_value=connection,
-        ):
-            with patch.dict(
-                "os.environ",
-                {
-                    "POSTGRES_HOST": "127.0.0.1",
-                    "POSTGRES_PORT": "5432",
-                    "POSTGRES_DB": "test_db",
-                    "POSTGRES_USER": "test_user",
-                    "POSTGRES_PASSWORD": "test_password",
-                },
-            ):
-                check_reconciliation()
+        with patch("src.reconcile.connect", return_value=connection):
+            check_reconciliation()
 
     def test_matching_orders_pass(self):
         output = StringIO()

@@ -3,25 +3,13 @@ import unittest
 from pathlib import Path
 from uuid import uuid4
 
-import psycopg
 from dotenv import load_dotenv
 
+from src.database import connect
 from src.reject import store_rejections
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-
-def connect_to_database():
-    """Connect using local or CI environment settings."""
-    return psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    )
 
 
 @unittest.skipUnless(
@@ -39,14 +27,14 @@ class TestStoreRejections(unittest.TestCase):
         self.addCleanup(self.cleanup_records)
 
     def cleanup_records(self):
-        with connect_to_database() as connection:
+        with connect() as connection:
             connection.execute(
                 "DELETE FROM public.rejections WHERE dataset = %s;",
                 (self.dataset,),
             )
 
     def stored_rows(self):
-        with connect_to_database() as connection:
+        with connect() as connection:
             return connection.execute(
                 """
                 SELECT record_number, reason, raw_record

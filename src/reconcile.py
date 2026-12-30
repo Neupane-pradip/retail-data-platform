@@ -1,8 +1,8 @@
-import os
 from pathlib import Path
 
-import psycopg
 from dotenv import load_dotenv
+
+from src.database import connect
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -37,14 +37,7 @@ RECONCILIATION_SQL = """
 
 def check_reconciliation() -> None:
     """Raise an error if any stored order fails reconciliation."""
-    with psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    ) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(RECONCILIATION_SQL)
             failures = cursor.fetchall()
