@@ -1,6 +1,6 @@
 """Convert the Olist Brazilian E-Commerce dataset into the pipeline's CSV format.
 
-Usage: python src/olist.py <folder with the Olist CSVs> [output folder]
+Usage: python -m src.olist <folder with the Olist CSVs> [output folder]
 
 Values are mapped, not cleaned: bad source values stay bad, so the
 pipeline's validators reject them with a reason. One exception: a product
@@ -14,6 +14,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+from src.extract import read_csv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = PROJECT_ROOT / "data" / "olist"
@@ -31,11 +33,6 @@ UPDATE_TIMESTAMPS = (
     "order_delivered_carrier_date",
     "order_delivered_customer_date",
 )
-
-
-def read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8-sig", newline="") as file:
-        return list(csv.DictReader(file))
 
 
 def write_csv(path: Path, fieldnames: list[str], rows: list[dict]) -> None:

@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
-from decimal import Decimal, InvalidOperation
+
+from src.fields import parse_money, require_fields
 
 
 # Final states, plus the in-flight states real (Olist) orders pass through.
@@ -20,15 +21,7 @@ def validate_order(row: dict[str, str]) -> dict:
         "source_updated_at",
     )
 
-    cleaned = {}
-
-    for field in required_fields:
-        value = row.get(field)
-
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{field} is missing or empty")
-
-        cleaned[field] = value.strip()
+    cleaned = require_fields(row, required_fields)
 
     try:
         order_date = date.fromisoformat(cleaned["order_date"])
@@ -40,23 +33,7 @@ def validate_order(row: dict[str, str]) -> dict:
     if order_date.isoformat() != cleaned["order_date"]:
         raise ValueError("order_date must use YYYY-MM-DD format")
 
-    try:
-        amount = Decimal(cleaned["total_amount"])
-    except InvalidOperation:
-        raise ValueError("total_amount must be a number") from None
-
-    if not amount.is_finite():
-        raise ValueError("total_amount must be finite")
-
-    if amount < 0:
-        raise ValueError("total_amount must not be negative")
-
-    # Match the maximum value supported by NUMERIC(12, 2).
-    if amount > Decimal("9999999999.99"):
-        raise ValueError("total_amount exceeds the supported maximum")
-
-    if amount % Decimal("0.01") != 0:
-        raise ValueError("total_amount must represent whole cents")
+    amount = parse_money(cleaned["total_amount"], "total_amount")
 
     status = cleaned["status"].lower()
 

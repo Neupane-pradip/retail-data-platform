@@ -30,6 +30,9 @@ from src.validate import validate_order
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# Loaded before RAW_DATA_DIR is read, so that .env can set it.
+load_dotenv(PROJECT_ROOT / ".env")
+
 # RAW_DATA_DIR switches input, e.g. to data/olist; the default is the sample data.
 RAW_DIRECTORY = Path(os.environ.get("RAW_DATA_DIR", PROJECT_ROOT / "data" / "raw"))
 REJECTED_DIRECTORY = PROJECT_ROOT / "data" / "rejected"
@@ -198,7 +201,6 @@ def run_pipeline() -> None:
 
 def main() -> None:
     configure_logging(LOG_FILE)
-    load_dotenv(PROJECT_ROOT / ".env")
 
     try:
         run_pipeline()

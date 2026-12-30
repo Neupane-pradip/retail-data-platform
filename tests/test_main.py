@@ -1,4 +1,6 @@
+import importlib
 import logging
+import os
 import shutil
 import tempfile
 import unittest
@@ -9,6 +11,20 @@ from src import main
 
 
 SAMPLE_DIRECTORY = main.PROJECT_ROOT / "data" / "raw"
+
+
+class TestRawDirectory(unittest.TestCase):
+
+    def test_raw_data_dir_can_be_set_in_the_env_file(self):
+        def fake_load_dotenv(path):
+            os.environ["RAW_DATA_DIR"] = "data/olist"
+
+        self.addCleanup(importlib.reload, main)
+
+        with patch.dict(os.environ), patch("dotenv.load_dotenv", fake_load_dotenv):
+            importlib.reload(main)
+
+            self.assertEqual(main.RAW_DIRECTORY, Path("data/olist"))
 
 
 class TestRunPipeline(unittest.TestCase):

@@ -9,22 +9,11 @@ import psycopg
 from dotenv import load_dotenv
 
 from src.customers import load_customers
+from src.database import connect
 from src.load import load_orders
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-
-def connect_to_database():
-    """Connect using the configured test or local database."""
-    return psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    )
 
 
 @unittest.skipUnless(
@@ -55,7 +44,7 @@ class TestLoadOrdersIntegration(unittest.TestCase):
 
     def cleanup_records(self):
         """Remove child orders before removing their parent customer."""
-        with connect_to_database() as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -97,7 +86,7 @@ class TestLoadOrdersIntegration(unittest.TestCase):
         }
 
     def fetch_order(self, order_id):
-        with connect_to_database() as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -184,7 +173,7 @@ class TestLoadOrdersIntegration(unittest.TestCase):
         # setUp already inserted this customer.
         self.assertEqual(load_customers([self.customer]), 0)
 
-        with connect_to_database() as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """

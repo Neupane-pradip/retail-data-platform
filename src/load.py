@@ -1,6 +1,4 @@
-import os
-
-import psycopg
+from src.database import connect
 
 
 # Same version rule as the upsert below: a replaced order loses its old lines,
@@ -47,14 +45,7 @@ def load_orders(orders: list[dict]) -> int:
     """Insert new orders or apply newer versions in one transaction."""
     changed_count = 0
 
-    with psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    ) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.executemany(
                 DELETE_REPLACED_ITEMS_SQL,

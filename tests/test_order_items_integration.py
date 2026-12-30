@@ -9,24 +9,13 @@ import psycopg
 from dotenv import load_dotenv
 
 from src.customers import load_customers
+from src.database import connect
 from src.load import load_orders
 from src.order_items import load_order_items
 from src.products import load_products
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-
-def connect_to_database():
-    """Connect using local or CI environment settings."""
-    return psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    )
 
 
 @unittest.skipUnless(
@@ -84,7 +73,7 @@ class TestOrderItemsIntegration(unittest.TestCase):
 
     def cleanup_records(self):
         """Delete test data in child-to-parent order."""
-        with connect_to_database() as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 # Cover lines referencing either generated parent.
                 cursor.execute(
@@ -129,7 +118,7 @@ class TestOrderItemsIntegration(unittest.TestCase):
         }
 
     def fetch_items(self):
-        with connect_to_database() as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -198,7 +187,7 @@ class TestOrderItemsIntegration(unittest.TestCase):
     def test_product_replay_is_skipped(self):
         self.assertEqual(load_products([self.product]), 0)
 
-        with connect_to_database() as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """

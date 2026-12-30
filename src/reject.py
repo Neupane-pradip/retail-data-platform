@@ -1,9 +1,9 @@
 import json
-import os
 from pathlib import Path
 
-import psycopg
 from psycopg.types.json import Jsonb
+
+from src.database import connect
 
 
 def save_rejections(
@@ -32,14 +32,7 @@ def store_rejections(
     raw_record_key: str,
 ) -> None:
     """Replace the dataset's rows in public.rejections with this run's rejections."""
-    with psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    ) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 "DELETE FROM public.rejections WHERE dataset = %s;",

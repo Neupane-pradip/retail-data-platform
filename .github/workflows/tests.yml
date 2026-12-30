@@ -92,12 +92,12 @@ jobs:
       - name: Load sample data and check reconciliation
         run: |
           python -m src.main
-          python src/reconcile.py
+          python -m src.reconcile
 
       - name: Replay sample data and check reconciliation
         run: |
           python -m src.main
-          python src/reconcile.py
+          python -m src.reconcile
 
       - name: Create temporary dbt connection profile
         run: |

@@ -1,6 +1,5 @@
-import os
-
-import psycopg
+from src.database import connect
+from src.fields import require_fields
 
 
 def validate_customer(row: dict[str, str]) -> dict[str, str]:
@@ -11,31 +10,14 @@ def validate_customer(row: dict[str, str]) -> dict[str, str]:
         "city",
     )
 
-    cleaned = {}
-
-    for field in required_fields:
-        value = row.get(field)
-
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{field} is missing or empty")
-
-        cleaned[field] = value.strip()
-
-    return cleaned
+    return require_fields(row, required_fields)
 
 
 def load_customers(customers: list[dict[str, str]]) -> int:
     """Insert new customers in one transaction."""
     inserted_count = 0
 
-    with psycopg.connect(
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.environ["POSTGRES_PORT"]),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        connect_timeout=10,
-    ) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             # One batched round trip instead of one per row; rowcount sums all rows.
             cursor.executemany(
