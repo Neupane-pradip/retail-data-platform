@@ -16,7 +16,7 @@ e-commerce dataset (about 100k orders). It covers ingestion, relational
 modelling, data quality, warehouse transformations, reporting, and
 continuous integration.
 
-![Animated architecture: CSV files are validated in Python, rejected rows are saved with a reason to JSON files and a database table, valid rows load into PostgreSQL, and dbt builds and tests the warehouse, a sales report and a rejection report; GitHub Actions runs the whole chain on every push](docs/architecture.svg)
+![Animated architecture: CSV files are validated in Python, rejected rows are saved with a reason to JSON files and a database table, valid rows load into PostgreSQL, and dbt builds and tests the warehouse, a sales report and a rejection report; GitHub Actions runs the whole chain on every pull request](docs/architecture.svg)
 
 ## Why I did this project
 
@@ -77,7 +77,7 @@ docker compose up -d --wait
 # 3. Install the pipeline dependencies
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install "psycopg[binary]>=3,<4" "python-dotenv>=1,<2"
+python -m pip install -r requirements.txt
 
 # 4. Load the sample data and check that totals match
 python -m src.main
@@ -151,7 +151,7 @@ to rejected orders. Mapping rules and details: [docs/olist.md](docs/olist.md).
 
 Python tests cover validation, duplicate deliveries, stale updates,
 corrected orders, rollback, reconciliation, and the main flow. dbt tests check keys, relationships,
-allowed statuses, and totals. On every push, GitHub Actions runs the
+allowed statuses, and totals. On every pull request and on `main`, GitHub Actions runs the
 whole chain on a temporary PostgreSQL database and loads the sample
 files twice to check that replays are safe.
 
@@ -161,7 +161,9 @@ files twice to check that replays are safe.
 |---|---|
 | src/ | Python ingestion and reconciliation |
 | data/raw/ | Synthetic source files |
-| sql/ | Schema migrations and SQL reports |
+| sql/ | Schema migrations, run in name order |
+| sql/reports/ | SQL report queries |
+| requirements.txt | Python packages for the pipeline |
 | tests/ | Python unit and integration tests |
 | warehouse/models/ | dbt staging, warehouse, and reporting models |
 | warehouse/tests/ | Custom SQL data tests |
