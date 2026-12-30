@@ -47,7 +47,7 @@ python -m venv .venv
 python -m pip install "psycopg[binary]>=3,<4" "python-dotenv>=1,<2"
 
 # 4. Load the sample data and check that totals match
-python src/main.py
+python -m src.main
 python src/reconcile.py
 
 # 5. Run the tests (RUN_DB_TESTS=1 includes the database tests)
@@ -86,7 +86,7 @@ Expand-Archive data/olist-source.zip -DestinationPath data/olist-source
 # Convert to the pipeline's CSV format (writes data/olist/), then load
 python src/olist.py data/olist-source
 $env:RAW_DATA_DIR = "data/olist"
-python src/main.py
+python -m src.main
 python src/reconcile.py
 ```
 

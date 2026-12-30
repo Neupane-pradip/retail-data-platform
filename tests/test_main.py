@@ -1,0 +1,94 @@
+import logging
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from src import main
+
+
+SAMPLE_DIRECTORY = main.PROJECT_ROOT / "data" / "raw"
+
+
+class TestRunPipeline(unittest.TestCase):
+    """Run the whole flow on the sample files, with database writes replaced."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.raw = Path(folder.name) / "raw"
+        shutil.copytree(SAMPLE_DIRECTORY, self.raw)
+
+        logging.disable(logging.CRITICAL)
+        self.addCleanup(logging.disable, logging.NOTSET)
+
+        self.loaded = {}
+        self.rejected = {}
+
+        replacements = {
+            "RAW_DIRECTORY": self.raw,
+            "REJECTED_DIRECTORY": Path(folder.name) / "rejected",
+            "load_customers": self.fake_loader("customers"),
+            "load_products": self.fake_loader("products"),
+            "load_orders": self.fake_loader("orders"),
+            "load_order_items": self.fake_loader("order_items"),
+            "store_rejections": self.fake_store_rejections,
+        }
+        for name, value in replacements.items():
+            patcher = patch.object(main, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fake_loader(self, name):
+        def load(records):
+            self.loaded[name] = records
+            return len(records)
+
+        return load
+
+    def fake_store_rejections(self, dataset, records, raw_record_key):
+        self.rejected[dataset] = records
+
+    def edit(self, filename, old, new):
+        path = self.raw / filename
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    def test_sample_files_load_and_reject_the_expected_records(self):
+        main.run_pipeline()
+
+        self.assertEqual(
+            {name: len(records) for name, records in self.loaded.items()},
+            {"customers": 3, "products": 5, "orders": 5, "order_items": 10},
+        )
+        self.assertEqual(
+            [record["raw_order"]["order_id"] for record in self.rejected["orders"]],
+            ["ORD006", "ORD007", "ORD008"],
+        )
+
+    def test_repeated_item_line_does_not_reject_its_order(self):
+        line = "ORD001,1,PROD004,1,29.90\n"
+        self.edit("order_items.csv", line, line * 2)
+
+        main.run_pipeline()
+
+        self.assertIn("ORD001", [o["order_id"] for o in self.loaded["orders"]])
+        self.assertEqual(len(self.loaded["order_items"]), 10)
+        self.assertEqual(len(self.rejected["order_items"]), 1)
+
+    def test_file_without_valid_records_stops_the_run(self):
+        self.edit("orders.csv", "order_id,", "id,")
+
+        with self.assertRaisesRegex(ValueError, "orders.csv has no valid records"):
+            main.run_pipeline()
+
+        # The reasons are saved, but nothing from this file or later is loaded.
+        self.assertEqual(len(self.rejected["orders"]), 8)
+        self.assertNotIn("orders", self.loaded)
+        self.assertNotIn("order_items", self.loaded)
+
+
+if __name__ == "__main__":
+    unittest.main()
