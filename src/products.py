@@ -1,19 +1,7 @@
-import csv
 import os
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 
 import psycopg
-
-
-def read_products(file_path: Path) -> list[dict[str, str]]:
-    """Read product records from CSV."""
-    with file_path.open(
-        mode="r",
-        encoding="utf-8-sig",
-        newline="",
-    ) as file:
-        return list(csv.DictReader(file))
 
 
 def validate_product(row: dict[str, str]) -> dict:

@@ -83,6 +83,29 @@ class TestValidateOrder(unittest.TestCase):
                 ):
                     validate_order(row)
 
+    def test_timestamp_outside_the_utc_range_is_rejected(self):
+        row = make_valid_order()
+        # A common "empty date": in UTC it would fall before year 1.
+        row["source_updated_at"] = "0001-01-01T00:00:00+02:00"
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "source_updated_at is outside the supported date range",
+        ):
+            validate_order(row)
+
+    def test_timestamp_without_offset_is_rejected(self):
+        for timestamp in ("2026-10-15T14:00:00", "0001-01-01T00:00:00"):
+            with self.subTest(timestamp=timestamp):
+                row = make_valid_order()
+                row["source_updated_at"] = timestamp
+
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "source_updated_at must include a timezone offset",
+                ):
+                    validate_order(row)
+
     def test_unknown_status_is_rejected(self):
         row = make_valid_order()
         row["status"] = "unknown"

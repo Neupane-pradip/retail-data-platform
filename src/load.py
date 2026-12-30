@@ -3,6 +3,21 @@ import os
 import psycopg
 
 
+# Same version rule as the upsert below: a replaced order loses its old lines,
+# and load_order_items then inserts the lines of the new version.
+DELETE_REPLACED_ITEMS_SQL = """
+    DELETE FROM public.order_items AS item
+    USING public.orders AS existing
+    WHERE
+        item.order_id = existing.order_id
+        AND existing.order_id = %s
+        AND (
+            existing.source_updated_at IS NULL
+            OR %s > existing.source_updated_at
+        );
+"""
+
+
 UPSERT_ORDER_SQL = """
     INSERT INTO public.orders AS existing (
         order_id,
@@ -41,6 +56,14 @@ def load_orders(orders: list[dict]) -> int:
         connect_timeout=10,
     ) as connection:
         with connection.cursor() as cursor:
+            cursor.executemany(
+                DELETE_REPLACED_ITEMS_SQL,
+                [
+                    (order["order_id"], order["source_updated_at"])
+                    for order in orders
+                ],
+            )
+
             # One batched round trip instead of one per row; rowcount sums all rows.
             cursor.executemany(
                 UPSERT_ORDER_SQL,

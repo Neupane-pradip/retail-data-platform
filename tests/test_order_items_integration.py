@@ -71,27 +71,16 @@ class TestOrderItemsIntegration(unittest.TestCase):
 
         self.assertEqual(load_products([self.product]), 1)
 
-        self.assertEqual(
-            load_orders(
-                [
-                    {
-                        "order_id": self.order_id,
-                        "customer_id": self.customer_id,
-                        "order_date": date(2026, 10, 1),
-                        "total_amount": Decimal("15.00"),
-                        "status": "completed",
-                        "source_updated_at": datetime(
-                            2026,
-                            10,
-                            15,
-                            10,
-                            tzinfo=timezone.utc,
-                        ),
-                    }
-                ]
-            ),
-            1,
-        )
+        self.order = {
+            "order_id": self.order_id,
+            "customer_id": self.customer_id,
+            "order_date": date(2026, 10, 1),
+            "total_amount": Decimal("15.00"),
+            "status": "completed",
+            "source_updated_at": datetime(2026, 10, 15, 10, tzinfo=timezone.utc),
+        }
+
+        self.assertEqual(load_orders([self.order]), 1)
 
     def cleanup_records(self):
         """Delete test data in child-to-parent order."""
@@ -181,6 +170,30 @@ class TestOrderItemsIntegration(unittest.TestCase):
         self.assertEqual(load_order_items([item]), 1)
         self.assertEqual(load_order_items([item]), 0)
         self.assertEqual(len(self.fetch_items()), 1)
+
+    def test_newer_order_version_replaces_its_items(self):
+        old_items = [self.make_item(1), self.make_item(2)]
+        load_order_items(old_items)
+
+        corrected_item = {**self.make_item(1), "quantity": 4}
+        corrected_order = {
+            **self.order,
+            "total_amount": Decimal("30.00"),
+            "source_updated_at": datetime(2026, 10, 16, tzinfo=timezone.utc),
+        }
+
+        self.assertEqual(load_orders([corrected_order]), 1)
+        self.assertEqual(load_order_items([corrected_item]), 1)
+        self.assertEqual(
+            self.fetch_items(), [(1, self.product_id, 4, Decimal("7.50"))]
+        )
+
+        # A late delivery of the old version changes neither order nor items.
+        self.assertEqual(load_orders([self.order]), 0)
+        self.assertEqual(load_order_items(old_items), 0)
+        self.assertEqual(
+            self.fetch_items(), [(1, self.product_id, 4, Decimal("7.50"))]
+        )
 
     def test_product_replay_is_skipped(self):
         self.assertEqual(load_products([self.product]), 0)

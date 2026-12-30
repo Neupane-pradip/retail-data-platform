@@ -1,23 +1,11 @@
-import csv
 import os
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 
 import psycopg
 
 
 MAX_INTEGER = 2147483647
 MAX_PRICE = Decimal("9999999999.99")
-
-
-def read_order_items(file_path: Path) -> list[dict[str, str]]:
-    """Read order-item records from CSV."""
-    with file_path.open(
-        mode="r",
-        encoding="utf-8-sig",
-        newline="",
-    ) as file:
-        return list(csv.DictReader(file))
 
 
 def parse_positive_integer(value: str, field: str) -> int:
@@ -99,7 +87,11 @@ def validate_order_item(row: dict[str, str]) -> dict:
 
 
 def load_order_items(items: list[dict]) -> int:
-    """Insert new order lines in one transaction."""
+    """Insert the lines of orders that have none yet, in one transaction.
+
+    load_orders removes the lines of replaced orders, so an order that still
+    has lines was not changed and must keep them.
+    """
     inserted_count = 0
 
     with psycopg.connect(
@@ -111,6 +103,16 @@ def load_order_items(items: list[dict]) -> int:
         connect_timeout=10,
     ) as connection:
         with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT DISTINCT order_id
+                FROM public.order_items
+                WHERE order_id = ANY(%s);
+                """,
+                (list({item["order_id"] for item in items}),),
+            )
+            orders_with_lines = {order_id for (order_id,) in cursor}
+
             # One batched round trip instead of one per row; rowcount sums all rows.
             cursor.executemany(
                 """
@@ -135,6 +137,7 @@ def load_order_items(items: list[dict]) -> int:
                         item["unit_price"],
                     )
                     for item in items
+                    if item["order_id"] not in orders_with_lines
                 ],
             )
 

@@ -6,21 +6,23 @@ from dotenv import load_dotenv
 
 from customers import (
     load_customers,
-    read_customers,
     validate_customer,
 )
-from extract import read_orders
-from integrity import item_totals, require_matching_total, require_parent
+from extract import read_csv
+from integrity import (
+    item_totals,
+    reject_repeats,
+    require_matching_total,
+    require_parent,
+)
 from load import load_orders
 from logging_config import configure_logging
 from order_items import (
     load_order_items,
-    read_order_items,
     validate_order_item,
 )
 from products import (
     load_products,
-    read_products,
     validate_product,
 )
 from reject import save_rejections, store_rejections
@@ -39,7 +41,6 @@ logger = logging.getLogger("retail_pipeline")
 def process_dataset(
     name,
     filename,
-    reader,
     validator,
     loader,
     changed_label,
@@ -52,7 +53,7 @@ def process_dataset(
 
     logger.info("Reading %s from %s", name, input_path)
 
-    rows = reader(input_path)
+    rows = read_csv(input_path)
     valid_records = []
     rejected_records = []
 
@@ -117,7 +118,6 @@ def run_pipeline() -> None:
     customers = process_dataset(
         name="customers",
         filename="customers.csv",
-        reader=read_customers,
         validator=validate_customer,
         loader=load_customers,
         changed_label="Customers inserted",
@@ -128,7 +128,6 @@ def run_pipeline() -> None:
     products = process_dataset(
         name="products",
         filename="products.csv",
-        reader=read_products,
         validator=validate_product,
         loader=load_products,
         changed_label="Products inserted",
@@ -137,14 +136,21 @@ def run_pipeline() -> None:
     )
 
     product_ids = {product["product_id"] for product in products}
-    validate_item = require_parent(
-        validate_order_item, "product_id", product_ids, "product"
-    )
+
+    def new_item_validator():
+        """Build a validator for one pass over the items; it remembers seen lines."""
+        return reject_repeats(
+            require_parent(
+                validate_order_item, "product_id", product_ids, "product"
+            ),
+            ("order_id", "line_number"),
+        )
+
     # An order is accepted only if its total equals the sum of its accepted items.
     totals = item_totals(
         accepted_records(
-            validate_item,
-            read_order_items(RAW_DIRECTORY / "order_items.csv"),
+            new_item_validator(),
+            read_csv(RAW_DIRECTORY / "order_items.csv"),
         )
     )
     validate_full_order = require_matching_total(
@@ -160,7 +166,6 @@ def run_pipeline() -> None:
     orders = process_dataset(
         name="orders",
         filename="orders.csv",
-        reader=read_orders,
         validator=validate_full_order,
         loader=load_orders,
         changed_label="Orders inserted or updated",
@@ -171,9 +176,8 @@ def run_pipeline() -> None:
     process_dataset(
         name="order_items",
         filename="order_items.csv",
-        reader=read_order_items,
         validator=require_parent(
-            validate_item,
+            new_item_validator(),
             "order_id",
             {order["order_id"] for order in orders},
             "order",
