@@ -41,12 +41,11 @@ Load time: about 45 s for a first load on my computer. The 66 dbt tests pass on 
 fact table.
 
 The same breakdown is in the warehouse as `analytics.rpt_rejection_counts`.
-Values inside each reason, such as IDs and amounts, are replaced with `?`
-so that rows group by rule:
+IDs and amounts are left out of the reason there, so that rows group by rule:
 
 | dataset | reason | rejected_count |
 |---|---|---:|
-| order_items | order_id ? is not an accepted order | 1,492 |
+| order_items | order_id is not an accepted order | 1,492 |
 | orders | order has no accepted items | 775 |
-| orders | total_amount ? does not match item total ? | 576 |
+| orders | total_amount does not match item total | 576 |
 | orders | total_amount is missing or empty | 1 |

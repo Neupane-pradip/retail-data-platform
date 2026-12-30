@@ -4,6 +4,8 @@ from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping
 from decimal import Decimal
 
+from src.fields import RuleError
+
 Validator = Callable[[dict[str, str]], dict]
 
 
@@ -18,8 +20,9 @@ def require_parent(
         record = validator(row)
 
         if record[field] not in accepted_ids:
-            raise ValueError(
-                f"{field} {record[field]} is not an accepted {parent_name}"
+            raise RuleError(
+                f"{field} {record[field]} is not an accepted {parent_name}",
+                rule=f"{field} is not an accepted {parent_name}",
             )
 
         return record
@@ -37,7 +40,10 @@ def reject_repeats(validator: Validator, key_fields: tuple[str, ...]) -> Validat
 
         if key in seen:
             label = " ".join(f"{field} {record[field]}" for field in key_fields)
-            raise ValueError(f"{label} appears more than once")
+            raise RuleError(
+                f"{label} appears more than once",
+                rule=f"{' '.join(key_fields)} appears more than once",
+            )
 
         seen.add(key)
         return record
@@ -68,9 +74,10 @@ def require_matching_total(
             raise ValueError("order has no accepted items")
 
         if order["total_amount"] != expected:
-            raise ValueError(
+            raise RuleError(
                 f"total_amount {order['total_amount']} does not match "
-                f"item total {expected}"
+                f"item total {expected}",
+                rule="total_amount does not match item total",
             )
 
         return order

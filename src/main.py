@@ -75,6 +75,7 @@ def process_dataset(
                     "record_number": record_number,
                     raw_record_key: row,
                     "reason": str(error),
+                    "rule": getattr(error, "rule", str(error)),
                 }
             )
 

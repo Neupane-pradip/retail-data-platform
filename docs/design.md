@@ -130,7 +130,8 @@ payment-event history.
   are loaded again.
 - Reconciliation detects inconsistencies after loading without undoing loads.
 - Files are read into memory.
-- Rejection reports are replaced each run.
+- Rejection reports are replaced each run, one dataset at a time. If a run
+  stops halfway, the report mixes two runs until the next complete run.
 - Source status and attribute history are not retained.
 - Warehouse tables require a new dbt build after ingestion changes.
 - Separate shipping fees, additional taxes, and order-level discounts

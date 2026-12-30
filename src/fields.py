@@ -6,6 +6,17 @@ from decimal import Decimal, InvalidOperation
 MAX_MONEY = Decimal("9999999999.99")
 
 
+class RuleError(ValueError):
+    """A failed check whose message contains values from the record.
+
+    `rule` is the same text without those values, so rejections can be counted.
+    """
+
+    def __init__(self, message: str, rule: str):
+        super().__init__(message)
+        self.rule = rule
+
+
 def require_fields(row: dict[str, str], fields: tuple[str, ...]) -> dict[str, str]:
     """Return the required fields without surrounding spaces."""
     cleaned = {}
@@ -15,6 +26,10 @@ def require_fields(row: dict[str, str], fields: tuple[str, ...]) -> dict[str, st
 
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} is missing or empty")
+
+        # PostgreSQL text cannot store this character.
+        if "\0" in value:
+            raise ValueError(f"{field} contains a NUL character")
 
         cleaned[field] = value.strip()
 
