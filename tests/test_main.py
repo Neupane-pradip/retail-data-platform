@@ -115,6 +115,37 @@ class TestRunPipeline(unittest.TestCase):
             self.rejected["orders"][0]["rule"], "total_amount must not be negative"
         )
 
+    def test_repeated_rows_are_rejected_with_a_reason(self):
+        for filename, row in {
+            "customers.csv": "CUST001,Other Name,Oulu",
+            "products.csv": "PROD001,Filter Coffee,Groceries,9.90",
+            # Same update time as the first copy, but another status.
+            "orders.csv": "ORD002,CUST002,2026-10-01,120.00,refunded,2026-10-01T12:00:00+00:00",
+        }.items():
+            with (self.raw / filename).open("a", encoding="utf-8") as file:
+                file.write(f"\n{row}\n")
+
+        # A newer version of an order is not a repeat.
+        with (self.raw / "orders.csv").open("a", encoding="utf-8") as file:
+            file.write("ORD002,CUST002,2026-10-01,120.00,refunded,2026-10-09T12:00:00+00:00\n")
+
+        main.run_pipeline()
+
+        self.assertEqual(
+            [self.rejected[name][-1]["rule"] for name in ("customers", "products", "orders")],
+            [
+                "customer_id appears more than once",
+                "product_id appears more than once",
+                "order_id source_updated_at appears more than once",
+            ],
+        )
+        self.assertEqual(len(self.loaded["customers"]), 3)
+        self.assertEqual(len(self.loaded["products"]), 5)
+        self.assertEqual(
+            [o["status"] for o in self.loaded["orders"] if o["order_id"] == "ORD002"],
+            ["completed", "refunded"],
+        )
+
     def test_file_without_valid_records_stops_the_run(self):
         self.edit("orders.csv", "order_id,", "id,")
 

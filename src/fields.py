@@ -19,6 +19,11 @@ class RuleError(ValueError):
 
 def require_fields(row: dict[str, str], fields: tuple[str, ...]) -> dict[str, str]:
     """Return the required fields without surrounding spaces."""
+    # csv.DictReader puts values beyond the header under None. An unquoted comma,
+    # as in 6,90, causes them and shifts the other values. Blank ones are harmless.
+    if any(row.get(None, ())):
+        raise ValueError("row has more values than the header")
+
     cleaned = {}
 
     for field in fields:

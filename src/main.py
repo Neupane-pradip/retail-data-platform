@@ -136,7 +136,7 @@ def run_pipeline() -> None:
     customers = process_dataset(
         name="customers",
         filename="customers.csv",
-        validator=validate_customer,
+        validator=reject_repeats(validate_customer, ("customer_id",)),
         loader=load_customers,
         changed_label="Customers inserted",
         skipped_label="Existing customer IDs skipped",
@@ -146,7 +146,7 @@ def run_pipeline() -> None:
     products = process_dataset(
         name="products",
         filename="products.csv",
-        validator=validate_product,
+        validator=reject_repeats(validate_product, ("product_id",)),
         loader=load_products,
         changed_label="Products inserted",
         skipped_label="Existing product IDs skipped",
@@ -185,7 +185,10 @@ def run_pipeline() -> None:
     orders = process_dataset(
         name="orders",
         filename="orders.csv",
-        validator=validate_full_order,
+        # One file may hold several versions of an order, but each only once.
+        validator=reject_repeats(
+            validate_full_order, ("order_id", "source_updated_at")
+        ),
         loader=load_orders,
         changed_label="Orders inserted or updated",
         skipped_label="Equal or older versions skipped",
