@@ -1,3 +1,8 @@
+"""Run the whole pipeline: read, validate, save rejections and load.
+
+Usage: python -m src.main
+"""
+
 import logging
 import os
 from pathlib import Path
@@ -119,6 +124,10 @@ def accepted_records(validator, rows: list[dict[str, str]]) -> list[dict]:
 
 
 def run_pipeline() -> None:
+    """Load the four files, parents first.
+
+    Orders need their customers, and items need their orders and products.
+    """
     logger.info("Retail data pipeline started")
 
     # shortcut: accepted IDs come from this run's files, so each file must be a
@@ -155,6 +164,7 @@ def run_pipeline() -> None:
         )
 
     # An order is accepted only if its total equals the sum of its accepted items.
+    # So the items file is read twice: here for totals, and below to load it.
     totals = item_totals(
         accepted_records(
             new_item_validator(),

@@ -1,3 +1,8 @@
+"""After loading: check that every stored order equals the sum of its items.
+
+Usage: python -m src.reconcile
+"""
+
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -45,6 +50,7 @@ def check_reconciliation() -> None:
             cursor.execute("SELECT COUNT(*) FROM public.orders;")
             order_count = cursor.fetchone()[0]
 
+    # An empty table has no mismatches, but it means nothing was loaded.
     if order_count == 0:
         raise ValueError(
             "Reconciliation failed: there are no stored orders to check"

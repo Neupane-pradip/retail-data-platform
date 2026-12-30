@@ -1,3 +1,4 @@
+-- Fails if an order line appears twice in the fact table.
 select
     order_id,
     line_number,

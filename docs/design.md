@@ -3,6 +3,25 @@
 Data model, ingestion rules, warehouse models, sample results and limitations.
 For an overview, see the [README](../README.md).
 
+## Where to start reading the code
+
+Follow one order through the pipeline:
+
+1. `src/main.py`: `run_pipeline` calls every step in order. Start here.
+2. `src/extract.py`: reads a CSV file.
+3. `src/validate.py`: checks one order. `src/customers.py`, `src/products.py`
+   and `src/order_items.py` do the same for the other files, and
+   `src/fields.py` holds the checks they share.
+4. `src/integrity.py`: checks across files, such as order total against items.
+5. `src/reject.py`: saves the rejected rows with their reasons.
+6. `src/load.py`: writes orders. The other load functions are in the same
+   files as their checks, and `src/database.py` opens the connection.
+7. `src/reconcile.py`: compares the stored totals after loading.
+8. `warehouse/models/`: staging, then marts.
+
+`src/olist.py` runs before all of this. It converts the Olist download into
+the four CSV files.
+
 ## Source data model
 
 | Table | One row represents |
@@ -23,7 +42,8 @@ product's current catalogue price.
 - Required-field, date, status, quantity, and money validation.
 - Python Decimal for monetary values.
 - Timezone-aware source timestamps normalised to UTC.
-- JSON rejection reports with original values and reasons.
+- Rejected rows saved to JSON files and the `rejections` table, with original
+  values and reasons.
 - A file without any valid record stops the run with an error.
 - Timestamped progress and error logs.
 - One transaction per dataset load.
@@ -56,12 +76,13 @@ dbt builds the following models in the analytics schema.
 
 | Layer | Models | Purpose |
 |---|---|---|
-| Staging | stg_customers, stg_products, stg_orders, stg_order_items | Consistent source representation |
+| Staging | stg_customers, stg_products, stg_orders, stg_order_items, stg_rejections | Consistent source representation |
 | Dimensions | dim_customers, dim_products | Current descriptive attributes |
 | Fact | fct_order_items | Quantities and selling values per order line |
 | Reporting | rpt_product_sales | Completed sales grouped by product |
+| Reporting | rpt_rejection_counts | Rejected rows counted per dataset and reason |
 
-Staging models are views. Dimensions, the fact model, and the report
+Staging models are views. Dimensions, the fact model, and the reports
 are tables refreshed by dbt builds.
 
 The warehouse uses business IDs as dimension keys and represents current

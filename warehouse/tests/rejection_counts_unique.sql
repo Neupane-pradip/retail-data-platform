@@ -1,3 +1,4 @@
+-- Fails if a rejection reason appears twice for one dataset.
 select
     dataset,
     reason,

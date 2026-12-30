@@ -1,3 +1,5 @@
+"""Step 1: read source files."""
+
 import csv
 from pathlib import Path
 

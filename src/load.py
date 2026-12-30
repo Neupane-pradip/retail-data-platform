@@ -1,3 +1,5 @@
+"""Load orders, keeping only the newest version of each."""
+
 from src.database import connect
 
 

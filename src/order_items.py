@@ -1,7 +1,10 @@
+"""Check and load order lines."""
+
 from src.database import connect
 from src.fields import parse_money, require_fields
 
 
+# The largest value a PostgreSQL INTEGER can store.
 MAX_INTEGER = 2147483647
 
 

@@ -1,3 +1,4 @@
+-- Fails if the sales report total differs from the completed orders total.
 with reported as (
     select
         coalesce(sum(completed_sales), 0) as reported_total
