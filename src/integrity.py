@@ -27,6 +27,24 @@ def require_parent(
     return check
 
 
+def reject_repeats(validator: Validator, key_fields: tuple[str, ...]) -> Validator:
+    """Wrap a validator to accept each key once. Use a new wrapper for each pass."""
+    seen = set()
+
+    def check(row: dict[str, str]) -> dict:
+        record = validator(row)
+        key = tuple(record[field] for field in key_fields)
+
+        if key in seen:
+            label = " ".join(f"{field} {record[field]}" for field in key_fields)
+            raise ValueError(f"{label} appears more than once")
+
+        seen.add(key)
+        return record
+
+    return check
+
+
 def item_totals(item_records: Iterable[dict]) -> dict[str, Decimal]:
     """Sum quantity * unit_price per order."""
     totals = defaultdict(Decimal)

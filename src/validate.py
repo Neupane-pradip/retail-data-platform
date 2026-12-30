@@ -87,7 +87,12 @@ def validate_order(row: dict[str, str]) -> dict:
             "source_updated_at must include a timezone offset"
         )
 
-    source_updated_at = source_updated_at.astimezone(timezone.utc)
+    try:
+        source_updated_at = source_updated_at.astimezone(timezone.utc)
+    except OverflowError:
+        raise ValueError(
+            "source_updated_at is outside the supported date range"
+        ) from None
 
     return {
         "order_id": cleaned["order_id"],

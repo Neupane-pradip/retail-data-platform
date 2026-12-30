@@ -1,18 +1,6 @@
-import csv
 import os
-from pathlib import Path
 
 import psycopg
-
-
-def read_customers(file_path: Path) -> list[dict[str, str]]:
-    """Read customer records from a CSV file."""
-    with file_path.open(
-        mode="r",
-        encoding="utf-8-sig",
-        newline="",
-    ) as file:
-        return list(csv.DictReader(file))
 
 
 def validate_customer(row: dict[str, str]) -> dict[str, str]:

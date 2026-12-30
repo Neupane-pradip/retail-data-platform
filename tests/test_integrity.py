@@ -1,7 +1,12 @@
 import unittest
 from decimal import Decimal
 
-from src.integrity import item_totals, require_matching_total, require_parent
+from src.integrity import (
+    item_totals,
+    reject_repeats,
+    require_matching_total,
+    require_parent,
+)
 
 
 def passthrough(row: dict) -> dict:
@@ -20,6 +25,28 @@ class TestIntegrity(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "product_id p2 is not an accepted product"):
             check({"product_id": "p2"})
+
+    def test_repeated_key_is_rejected_after_the_first_valid_record(self):
+        def validator(row):
+            if row["quantity"] < 1:
+                raise ValueError("bad quantity")
+            return dict(row)
+
+        check = reject_repeats(validator, ("order_id", "line_number"))
+        line = {"order_id": "o1", "line_number": 1, "quantity": 1}
+
+        # An invalid record must not block a later valid one with the same key.
+        with self.assertRaisesRegex(ValueError, "bad quantity"):
+            check({**line, "quantity": 0})
+
+        self.assertEqual(check(line), line)
+        check({**line, "line_number": 2})
+        check({**line, "order_id": "o2"})
+
+        with self.assertRaisesRegex(
+            ValueError, "order_id o1 line_number 1 appears more than once"
+        ):
+            check(line)
 
     def test_item_totals_sum_quantity_times_price(self):
         items = [

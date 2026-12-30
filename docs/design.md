@@ -37,10 +37,17 @@ product's current catalogue price.
 | Customers | Skip existing IDs |
 | Products | Skip existing IDs |
 | Orders | Accept newer source versions |
-| Order items | Skip existing order ID and line-number pairs |
+| Order items | Replaced together with their order; otherwise kept |
 
 Equal or older order versions are skipped. This prevents stale deliveries
 from overwriting newer order information.
+
+When a newer order version is accepted, its stored lines are deleted and the
+lines from the same delivery are loaded. Lines of unchanged or skipped orders
+are kept as they are.
+
+A line repeated within one file is rejected after its first valid copy, so it
+is not counted twice in the order total.
 
 ## Analytics warehouse
 
@@ -92,10 +99,13 @@ payment-event history.
 
 ## Current limitations
 
-- Customer, product, and item corrections are not applied.
+- Customer and product corrections are not applied. Item corrections need a
+  newer version of their order.
 - Equal order timestamps with conflicting values are skipped.
 - Invalid database references fail the dataset load.
-- Transactions are per dataset, not across the whole pipeline.
+- Transactions are per dataset, not across the whole pipeline. If a run stops
+  between orders and items, replaced orders have no lines until the same files
+  are loaded again.
 - Reconciliation detects inconsistencies after loading without undoing loads.
 - Files are read into memory.
 - Rejection reports are replaced each run.
