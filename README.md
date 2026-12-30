@@ -171,14 +171,5 @@ files twice to check that replays are safe.
 
 ## AI assistance
 
-I used Claude Code, Anthropic's AI coding assistant, to help write code and
-to explain things I did not know yet. It helped with:
-
-- a review of the whole project, and the fixes that followed: corrected
-  orders, repeated lines, unusual dates, Excel files and empty loads
-- tests for those fixes and for the main flow
-- moving repeated code into `src/database.py` and `src/fields.py`
-- the queries behind "What I found", and parts of this README, the docs and
-  the code comments
-- the Docker Compose setup and the local run instructions
-- the architecture diagram
+I used Claude Code, an AI coding assistant, to help me with this project. It
+helped me write code, find bugs and understand things I did not know yet.
