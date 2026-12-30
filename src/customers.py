@@ -1,3 +1,5 @@
+"""Check and load customers."""
+
 from src.database import connect
 from src.fields import require_fields
 

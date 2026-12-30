@@ -1,3 +1,5 @@
+"""Log to the terminal and to logs/pipeline.log."""
+
 import logging
 import sys
 from pathlib import Path

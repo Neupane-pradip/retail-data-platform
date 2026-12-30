@@ -1,3 +1,5 @@
+"""Check and load products."""
+
 from src.database import connect
 from src.fields import parse_money, require_fields
 

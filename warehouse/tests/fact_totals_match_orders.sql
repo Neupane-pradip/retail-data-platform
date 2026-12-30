@@ -1,3 +1,4 @@
+-- Fails for every order whose lines do not add up to its amount.
 with fact_totals as (
     select
         order_id,

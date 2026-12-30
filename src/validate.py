@@ -1,3 +1,5 @@
+"""Step 2: check one order. Other files have their own checks; see fields.py."""
+
 from datetime import date, datetime, timezone
 
 from src.fields import parse_money, require_fields
@@ -30,6 +32,7 @@ def validate_order(row: dict[str, str]) -> dict:
             "order_date must be a valid YYYY-MM-DD date"
         ) from None
 
+    # Python also accepts forms such as 20261001, so compare with the original.
     if order_date.isoformat() != cleaned["order_date"]:
         raise ValueError("order_date must use YYYY-MM-DD format")
 

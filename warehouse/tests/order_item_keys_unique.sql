@@ -1,3 +1,4 @@
+-- Fails if an order line appears twice in staging.
 select
     order_id,
     line_number,

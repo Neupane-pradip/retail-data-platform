@@ -1,3 +1,5 @@
+"""The one place that opens a database connection."""
+
 import os
 
 import psycopg

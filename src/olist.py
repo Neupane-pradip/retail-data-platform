@@ -27,6 +27,7 @@ UNKNOWN_CATEGORY = "unknown"
 
 STATUS_MAP = {"delivered": "completed", "canceled": "cancelled"}
 
+# Olist has no "updated at" column, so the latest of these events is used.
 UPDATE_TIMESTAMPS = (
     "order_purchase_timestamp",
     "order_approved_at",
@@ -138,6 +139,7 @@ def convert_order_items(rows: list[dict[str, str]]) -> list[dict]:
 
 
 def convert(source: Path, output: Path) -> None:
+    """Read the Olist files and write the four CSVs the pipeline expects."""
     items = read_csv(source / "olist_order_items_dataset.csv")
     translations = {
         row["product_category_name"]: row["product_category_name_english"]

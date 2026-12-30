@@ -28,6 +28,7 @@ def parse_money(value: str, field: str) -> Decimal:
     except InvalidOperation:
         raise ValueError(f"{field} must be a number") from None
 
+    # Decimal also accepts "NaN" and "Infinity".
     if not amount.is_finite():
         raise ValueError(f"{field} must be finite")
 

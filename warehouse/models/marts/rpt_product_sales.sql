@@ -1,3 +1,4 @@
+-- Only completed orders count as sales.
 select
     p.product_id,
     p.product_name,

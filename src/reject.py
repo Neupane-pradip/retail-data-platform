@@ -1,3 +1,5 @@
+"""Save rejected rows with their reasons, as a file and in the database."""
+
 import json
 from pathlib import Path
 
@@ -7,7 +9,7 @@ from src.database import connect
 
 
 def save_rejections(
-    rejected_orders: list[dict],
+    rejected_records: list[dict],
     output_path: Path,
 ) -> None:
     """Save rejected records and their reasons as a JSON report."""
@@ -19,7 +21,7 @@ def save_rejections(
         encoding="utf-8",
     ) as file:
         json.dump(
-            rejected_orders,
+            rejected_records,
             file,
             indent=2,
             ensure_ascii=False,

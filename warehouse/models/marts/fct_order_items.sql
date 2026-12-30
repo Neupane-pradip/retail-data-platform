@@ -1,3 +1,4 @@
+-- One row per order line. line_value uses the price paid, not the current price.
 select
     i.order_id,
     i.line_number,

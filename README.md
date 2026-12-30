@@ -6,7 +6,7 @@
 
 - **Problem:** Raw retail data contains errors that break reporting.
 - **Built:** Validated ingestion → PostgreSQL → dbt warehouse, with CI.
-- **Proof:** 111k real order lines loaded in 35 s; 576 orders with
+- **Proof:** 111k real order lines loaded in about 45 s; 576 orders with
   mismatched payments caught; 66 dbt tests pass.
   See [Run it on real data](#run-it-on-real-data-olist).
 
@@ -16,7 +16,40 @@ e-commerce dataset (about 100k orders). It covers ingestion, relational
 modelling, data quality, warehouse transformations, reporting, and
 continuous integration.
 
-![Animated architecture: CSV files are validated in Python, rejected rows go to JSON reports, valid rows load into PostgreSQL, totals are reconciled, and dbt builds and tests the warehouse; GitHub Actions runs the whole chain on every push](docs/architecture.svg)
+![Animated architecture: CSV files are validated in Python, rejected rows are saved with a reason to JSON files and a database table, valid rows load into PostgreSQL, and dbt builds and tests the warehouse, a sales report and a rejection report; GitHub Actions runs the whole chain on every push](docs/architecture.svg)
+
+## Why I did this project
+
+A sales report is only as good as the data behind it. I wanted to learn how
+to build the whole path from raw files to a report I can trust, and to be
+able to say which rows were left out and why. So bad rows are never dropped
+silently: each one is saved with its reason and counted.
+
+## What I found
+
+In the Olist data (amounts in Brazilian reais, BRL):
+
+- **1.4% of orders failed the checks:** 1,352 of 99,441.
+- **Most orders without items are not random errors.** Of the 775, 603 were
+  marked `unavailable` and 164 cancelled. Only 8 had another status.
+- **Most payment differences are tiny.** Of the 576 orders where the payment
+  does not equal items plus freight, 316 are off by 0.05 or less. The largest
+  difference is 182.81. I have not checked what causes them.
+- **A strict rule can remove good data.** 610 products have no category. When
+  I rejected them, 1,442 orders were lost too, so they are now loaded as
+  `unknown`.
+- **Few customers came back.** Only 3.0% of the customers with an accepted
+  order bought more than once (2,880 of 94,886).
+- **Sales are spread out.** Completed orders are worth 15.28 million,
+  including freight. The biggest of 74 categories, `health_beauty`, is 9.2%.
+
+In my own code:
+
+- **A corrected order kept its old items.** The order total changed but the
+  item lines did not, so the totals stopped matching. They are now replaced
+  together.
+- **Green tests can hide missing tests.** One commit had overwritten the
+  order loading tests by mistake, and CI still passed. I restored them.
 
 ## How it works
 
@@ -110,7 +143,7 @@ to rejected orders. Mapping rules and details: [docs/olist.md](docs/olist.md).
 ## Testing
 
 Python tests cover validation, duplicate deliveries, stale updates,
-rollback, and reconciliation. dbt tests check keys, relationships,
+corrected orders, rollback, reconciliation, and the main flow. dbt tests check keys, relationships,
 allowed statuses, and totals. On every push, GitHub Actions runs the
 whole chain on a temporary PostgreSQL database and loads the sample
 files twice to check that replays are safe.
@@ -132,13 +165,20 @@ files twice to check that replays are safe.
 
 ## More documentation
 
-- [Design details](docs/design.md): data model, ingestion rules, warehouse
-  models, sample results, limitations, and later improvements
+- [Design details](docs/design.md): where to start reading the code, data
+  model, ingestion rules, warehouse models, limitations, and later improvements
 - [Olist mapping and full results](docs/olist.md)
 
 ## AI assistance
 
-Parts of this project were developed with help from Claude, Anthropic's AI coding assistant:
+I used Claude Code, Anthropic's AI coding assistant, to help write code and
+to explain things I did not know yet. It helped with:
 
+- a review of the whole project, and the fixes that followed: corrected
+  orders, repeated lines, unusual dates, Excel files and empty loads
+- tests for those fixes and for the main flow
+- moving repeated code into `src/database.py` and `src/fields.py`
+- the queries behind "What I found", and parts of this README, the docs and
+  the code comments
 - the Docker Compose setup and the local run instructions
 - the architecture diagram
