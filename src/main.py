@@ -4,29 +4,29 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from customers import (
+from src.customers import (
     load_customers,
     validate_customer,
 )
-from extract import read_csv
-from integrity import (
+from src.extract import read_csv
+from src.integrity import (
     item_totals,
     reject_repeats,
     require_matching_total,
     require_parent,
 )
-from load import load_orders
-from logging_config import configure_logging
-from order_items import (
+from src.load import load_orders
+from src.logging_config import configure_logging
+from src.order_items import (
     load_order_items,
     validate_order_item,
 )
-from products import (
+from src.products import (
     load_products,
     validate_product,
 )
-from reject import save_rejections, store_rejections
-from validate import validate_order
+from src.reject import save_rejections, store_rejections
+from src.validate import validate_order
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -87,6 +87,11 @@ def process_dataset(
     logger.info("Valid %s: %s", name, len(valid_records))
     logger.info("Rejected %s: %s", name, len(rejected_records))
     logger.info("Rejection report saved to %s", rejection_path)
+
+    if not valid_records:
+        raise ValueError(
+            f"{filename} has no valid records; see {rejection_path}"
+        )
 
     changed_count = loader(valid_records)
     skipped_count = len(valid_records) - changed_count

@@ -24,6 +24,7 @@ product's current catalogue price.
 - Python Decimal for monetary values.
 - Timezone-aware source timestamps normalised to UTC.
 - JSON rejection reports with original values and reasons.
+- A file without any valid record stops the run with an error.
 - Timestamped progress and error logs.
 - One transaction per dataset load.
 - Duplicate protection through primary keys.

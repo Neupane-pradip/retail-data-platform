@@ -15,7 +15,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-retail_db}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Reachable from this computer only, not from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - retail_pgdata:/var/lib/postgresql
       # Schema migrations, run in this order on the first start only.
