@@ -10,6 +10,8 @@
   mismatched payments caught; 66 dbt tests pass.
   See [Run it on real data](#run-it-on-real-data-olist).
 
+![Results on real data: 98.6% of 99,441 orders passed every check. 1,352 were rejected: 775 have no items, 576 have a payment that does not match the items, and 1 has no payment. Accepted orders per month peak at 7,380 in November 2017](docs/results.png)
+
 A data engineering learning project. It runs on a small sample dataset
 and on the real [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 e-commerce dataset (about 100k orders). It covers ingestion, relational
