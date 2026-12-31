@@ -21,6 +21,17 @@ class TestReadCsv(unittest.TestCase):
                         [{"order_id": "ORD001", "city": "Jyväskylä"}],
                     )
 
+    def test_unclosed_quote_stops_the_read_and_names_the_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "customers.csv"
+            path.write_text(
+                'customer_id,city\nCUST001,"Tampere\nCUST002,Oulu\n',
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "customers.csv"):
+                read_csv(path)
+
 
 if __name__ == "__main__":
     unittest.main()
