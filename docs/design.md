@@ -15,7 +15,7 @@ Follow one order through the pipeline:
    `src/fields.py` holds the checks they share.
 4. `src/integrity.py`: checks across files, such as order total against items.
 5. `src/reject.py`: saves the rejected rows with their reasons.
-6. `src/load.py`: writes orders. The other load functions are in the same
+6. `src/load.py`: writes orders together with their items. The other load functions are in the same
    files as their checks, and `src/database.py` opens the connection.
 7. `src/reconcile.py`: compares the stored totals after loading.
 8. `warehouse/models/`: staging, then marts.
@@ -47,7 +47,9 @@ product's current catalogue price.
   values and reasons.
 - A file without any valid record stops the run with an error.
 - Timestamped progress and error logs.
-- One transaction per dataset load.
+- One transaction for customers, one for products, and one for orders with
+  their items.
+- All four files are read and their headers checked before anything is loaded.
 - Duplicate protection through primary keys.
 - Newer-version updates for orders.
 - Reconciliation of stored order and item totals.
@@ -67,6 +69,9 @@ from overwriting newer order information.
 When a newer order version is accepted, its stored lines are deleted and the
 lines from the same delivery are loaded. Lines of unchanged or skipped orders
 are kept as they are.
+
+An order is rejected when any of its item rows is rejected, so it never loads
+with a line missing. Exact copies of a line do not count.
 
 A row repeated within one file is rejected after its first valid copy. For
 orders, only the same order with the same update time is a repeat. This way a
@@ -102,9 +107,8 @@ payment-event history.
   newer version of their order.
 - Equal order timestamps with conflicting values are skipped.
 - Invalid database references fail the dataset load.
-- Transactions are per dataset, not across the whole pipeline. If a run stops
-  between orders and items, replaced orders have no lines until the same files
-  are loaded again.
+- There is no single transaction for the whole pipeline. If a run stops halfway,
+  new customers and products can be stored without their orders.
 - Reconciliation detects inconsistencies after loading without undoing loads.
 - Files are read into memory.
 - Rejection reports are replaced each run, one dataset at a time. If a run

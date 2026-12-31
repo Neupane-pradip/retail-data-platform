@@ -1,6 +1,9 @@
-"""Load orders, keeping only the newest version of each."""
+"""Load orders with their items, keeping only the newest version of each."""
+
+import psycopg
 
 from src.database import connect
+from src.order_items import load_order_items
 
 
 # Same version rule as the upsert below: a replaced order loses its old lines,
@@ -43,36 +46,40 @@ UPSERT_ORDER_SQL = """
 """
 
 
-def load_orders(orders: list[dict]) -> int:
-    """Insert new orders or apply newer versions in one transaction."""
-    changed_count = 0
+def load_orders(connection: psycopg.Connection, orders: list[dict]) -> int:
+    """Insert new orders or apply newer versions. The caller commits."""
+    with connection.cursor() as cursor:
+        # Overlapping runs wait for each other; reading is still possible.
+        cursor.execute("LOCK TABLE public.orders IN SHARE ROW EXCLUSIVE MODE;")
 
+        cursor.executemany(
+            DELETE_REPLACED_ITEMS_SQL,
+            [
+                (order["order_id"], order["source_updated_at"])
+                for order in orders
+            ],
+        )
+
+        # One batched round trip instead of one per row; rowcount sums all rows.
+        cursor.executemany(
+            UPSERT_ORDER_SQL,
+            [
+                (
+                    order["order_id"],
+                    order["customer_id"],
+                    order["order_date"],
+                    order["total_amount"],
+                    order["status"],
+                    order["source_updated_at"],
+                )
+                for order in orders
+            ],
+        )
+
+        return cursor.rowcount
+
+
+def load_orders_and_items(orders: list[dict], items: list[dict]) -> tuple[int, int]:
+    """Load both in one transaction, so an order never has another version's lines."""
     with connect() as connection:
-        with connection.cursor() as cursor:
-            cursor.executemany(
-                DELETE_REPLACED_ITEMS_SQL,
-                [
-                    (order["order_id"], order["source_updated_at"])
-                    for order in orders
-                ],
-            )
-
-            # One batched round trip instead of one per row; rowcount sums all rows.
-            cursor.executemany(
-                UPSERT_ORDER_SQL,
-                [
-                    (
-                        order["order_id"],
-                        order["customer_id"],
-                        order["order_date"],
-                        order["total_amount"],
-                        order["status"],
-                        order["source_updated_at"],
-                    )
-                    for order in orders
-                ],
-            )
-
-            changed_count = cursor.rowcount
-
-    return changed_count
+        return load_orders(connection, orders), load_order_items(connection, items)

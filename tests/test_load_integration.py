@@ -8,12 +8,17 @@ from uuid import uuid4
 import psycopg
 from dotenv import load_dotenv
 
+from src import load
 from src.customers import load_customers
 from src.database import connect
-from src.load import load_orders
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_orders(orders):
+    with connect() as connection:
+        return load.load_orders(connection, orders)
 
 
 @unittest.skipUnless(

@@ -57,7 +57,7 @@ class TestIntegrity(unittest.TestCase):
         self.assertEqual(item_totals(items), {"o1": Decimal("3.25")})
 
     def test_order_total_must_match_items(self):
-        check = require_matching_total(passthrough, {"o1": Decimal("3.25")})
+        check = require_matching_total(passthrough, {"o1": Decimal("3.25")}, set())
 
         check({"order_id": "o1", "total_amount": Decimal("3.25")})
 
@@ -66,6 +66,12 @@ class TestIntegrity(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "order has no accepted items"):
             check({"order_id": "o2", "total_amount": Decimal("1.00")})
+
+    def test_order_that_lost_an_item_is_rejected_even_if_its_total_matches(self):
+        check = require_matching_total(passthrough, {"o1": Decimal("3.25")}, {"o1"})
+
+        with self.assertRaisesRegex(ValueError, "order has a rejected item"):
+            check({"order_id": "o1", "total_amount": Decimal("3.25")})
 
 
 if __name__ == "__main__":

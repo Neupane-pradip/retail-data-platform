@@ -4,15 +4,16 @@ from src.database import connect
 from src.fields import require_fields
 
 
+CUSTOMER_FIELDS = (
+    "customer_id",
+    "customer_name",
+    "city",
+)
+
+
 def validate_customer(row: dict[str, str]) -> dict[str, str]:
     """Check required customer values and remove surrounding spaces."""
-    required_fields = (
-        "customer_id",
-        "customer_name",
-        "city",
-    )
-
-    return require_fields(row, required_fields)
+    return require_fields(row, CUSTOMER_FIELDS)
 
 
 def load_customers(customers: list[dict[str, str]]) -> int:

@@ -10,28 +10,31 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from src.customers import (
+    CUSTOMER_FIELDS,
     load_customers,
     validate_customer,
 )
 from src.extract import read_csv
 from src.integrity import (
+    RepeatedRecordError,
     item_totals,
     reject_repeats,
     require_matching_total,
     require_parent,
 )
-from src.load import load_orders
+from src.load import load_orders_and_items
 from src.logging_config import configure_logging
 from src.order_items import (
-    load_order_items,
+    ORDER_ITEM_FIELDS,
     validate_order_item,
 )
 from src.products import (
+    PRODUCT_FIELDS,
     load_products,
     validate_product,
 )
 from src.reject import save_rejections, store_rejections
-from src.validate import validate_order
+from src.validate import ORDER_FIELDS, validate_order
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -46,22 +49,14 @@ LOG_FILE = PROJECT_ROOT / "logs" / "pipeline.log"
 logger = logging.getLogger("retail_pipeline")
 
 
-def process_dataset(
-    name,
-    filename,
+def check_dataset(
+    name: str,
+    rows: list[dict[str, str]],
     validator,
-    loader,
-    changed_label,
-    skipped_label,
     raw_record_key: str,
 ) -> list[dict]:
-    """Read, validate, report rejections, and load one dataset."""
-    input_path = RAW_DIRECTORY / filename
+    """Validate one dataset, report its rejections and return the valid records."""
     rejection_path = REJECTED_DIRECTORY / f"{name}_rejected.json"
-
-    logger.info("Reading %s from %s", name, input_path)
-
-    rows = read_csv(input_path)
     valid_records = []
     rejected_records = []
 
@@ -99,29 +94,45 @@ def process_dataset(
 
     if not valid_records:
         raise ValueError(
-            f"{filename} has no valid records; see {rejection_path}"
+            f"{name}.csv has no valid records; see {rejection_path}"
         )
-
-    changed_count = loader(valid_records)
-    skipped_count = len(valid_records) - changed_count
-
-    logger.info("%s: %s", changed_label, changed_count)
-    logger.info("%s: %s", skipped_label, skipped_count)
 
     return valid_records
 
 
-def accepted_records(validator, rows: list[dict[str, str]]) -> list[dict]:
-    """Return the records that pass the validator, silently skipping the rest."""
+def log_load(
+    changed_label: str,
+    changed_count: int,
+    skipped_label: str,
+    valid_count: int,
+) -> None:
+    logger.info("%s: %s", changed_label, changed_count)
+    logger.info("%s: %s", skipped_label, valid_count - changed_count)
+
+
+def split_items(validator, rows: list[dict[str, str]]) -> tuple[list[dict], set[str]]:
+    """Return the accepted items and the IDs of orders that lost a line.
+
+    Rejections are reported later, when order_items itself is checked.
+    """
     accepted = []
+    incomplete_ids = set()
 
     for row in rows:
         try:
             accepted.append(validator(row))
+        except RepeatedRecordError:
+            pass  # an exact copy was accepted, so the order lost nothing
         except ValueError:
-            pass  # reported later, when order_items itself is processed
+            incomplete_ids.add((row["order_id"] or "").strip())
 
-    return accepted
+    return accepted, incomplete_ids
+
+
+def read_dataset(name: str, columns: tuple[str, ...]) -> list[dict[str, str]]:
+    path = RAW_DIRECTORY / f"{name}.csv"
+    logger.info("Reading %s from %s", name, path)
+    return read_csv(path, columns)
 
 
 def run_pipeline() -> None:
@@ -131,26 +142,38 @@ def run_pipeline() -> None:
     """
     logger.info("Retail data pipeline started")
 
+    # Read everything first, so a broken file stops the run before any load.
+    customer_rows = read_dataset("customers", CUSTOMER_FIELDS)
+    product_rows = read_dataset("products", PRODUCT_FIELDS)
+    order_rows = read_dataset("orders", ORDER_FIELDS)
+    item_rows = read_dataset("order_items", ORDER_ITEM_FIELDS)
+
     # shortcut: accepted IDs come from this run's files, so each file must be a
     # full snapshot; query the database for known IDs if loads become incremental.
-    customers = process_dataset(
-        name="customers",
-        filename="customers.csv",
-        validator=reject_repeats(validate_customer, ("customer_id",)),
-        loader=load_customers,
-        changed_label="Customers inserted",
-        skipped_label="Existing customer IDs skipped",
+    customers = check_dataset(
+        "customers",
+        customer_rows,
+        reject_repeats(validate_customer, ("customer_id",)),
         raw_record_key="raw_customer",
     )
+    log_load(
+        "Customers inserted",
+        load_customers(customers),
+        "Existing customer IDs skipped",
+        len(customers),
+    )
 
-    products = process_dataset(
-        name="products",
-        filename="products.csv",
-        validator=reject_repeats(validate_product, ("product_id",)),
-        loader=load_products,
-        changed_label="Products inserted",
-        skipped_label="Existing product IDs skipped",
+    products = check_dataset(
+        "products",
+        product_rows,
+        reject_repeats(validate_product, ("product_id",)),
         raw_record_key="raw_product",
+    )
+    log_load(
+        "Products inserted",
+        load_products(products),
+        "Existing product IDs skipped",
+        len(products),
     )
 
     product_ids = {product["product_id"] for product in products}
@@ -164,14 +187,9 @@ def run_pipeline() -> None:
             ("order_id", "line_number"),
         )
 
-    # An order is accepted only if its total equals the sum of its accepted items.
-    # So the items file is read twice: here for totals, and below to load it.
-    totals = item_totals(
-        accepted_records(
-            new_item_validator(),
-            read_csv(RAW_DIRECTORY / "order_items.csv"),
-        )
-    )
+    # An order is accepted only if none of its items was rejected and its total
+    # equals their sum. So the items are checked twice: here, and below to load them.
+    accepted_items, incomplete_ids = split_items(new_item_validator(), item_rows)
     validate_full_order = require_matching_total(
         require_parent(
             validate_order,
@@ -179,35 +197,42 @@ def run_pipeline() -> None:
             {customer["customer_id"] for customer in customers},
             "customer",
         ),
-        totals,
+        item_totals(accepted_items),
+        incomplete_ids,
     )
 
-    orders = process_dataset(
-        name="orders",
-        filename="orders.csv",
+    orders = check_dataset(
+        "orders",
+        order_rows,
         # One file may hold several versions of an order, but each only once.
-        validator=reject_repeats(
-            validate_full_order, ("order_id", "source_updated_at")
-        ),
-        loader=load_orders,
-        changed_label="Orders inserted or updated",
-        skipped_label="Equal or older versions skipped",
+        reject_repeats(validate_full_order, ("order_id", "source_updated_at")),
         raw_record_key="raw_order",
     )
 
-    process_dataset(
-        name="order_items",
-        filename="order_items.csv",
-        validator=require_parent(
+    items = check_dataset(
+        "order_items",
+        item_rows,
+        require_parent(
             new_item_validator(),
             "order_id",
             {order["order_id"] for order in orders},
             "order",
         ),
-        loader=load_order_items,
-        changed_label="Order items inserted",
-        skipped_label="Existing order lines skipped",
         raw_record_key="raw_order_item",
+    )
+
+    changed_orders, inserted_items = load_orders_and_items(orders, items)
+    log_load(
+        "Orders inserted or updated",
+        changed_orders,
+        "Equal or older versions skipped",
+        len(orders),
+    )
+    log_load(
+        "Order items inserted",
+        inserted_items,
+        "Existing order lines skipped",
+        len(items),
     )
 
     logger.info("Retail data pipeline finished successfully")

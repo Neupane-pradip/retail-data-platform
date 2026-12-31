@@ -5,6 +5,16 @@ from datetime import date, datetime, timezone
 from src.fields import parse_money, require_fields
 
 
+ORDER_FIELDS = (
+    "order_id",
+    "customer_id",
+    "order_date",
+    "total_amount",
+    "status",
+    "source_updated_at",
+)
+
+
 # Final states, plus the in-flight states real (Olist) orders pass through.
 ALLOWED_STATUSES = {
     "completed", "cancelled", "refunded",
@@ -14,16 +24,7 @@ ALLOWED_STATUSES = {
 
 def validate_order(row: dict[str, str]) -> dict:
     """Validate one raw order and return its typed values."""
-    required_fields = (
-        "order_id",
-        "customer_id",
-        "order_date",
-        "total_amount",
-        "status",
-        "source_updated_at",
-    )
-
-    cleaned = require_fields(row, required_fields)
+    cleaned = require_fields(row, ORDER_FIELDS)
 
     try:
         order_date = date.fromisoformat(cleaned["order_date"])

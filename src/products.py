@@ -4,16 +4,17 @@ from src.database import connect
 from src.fields import parse_money, require_fields
 
 
+PRODUCT_FIELDS = (
+    "product_id",
+    "product_name",
+    "category",
+    "current_price",
+)
+
+
 def validate_product(row: dict[str, str]) -> dict:
     """Validate a product and convert its price to Decimal."""
-    required_fields = (
-        "product_id",
-        "product_name",
-        "category",
-        "current_price",
-    )
-
-    cleaned = require_fields(row, required_fields)
+    cleaned = require_fields(row, PRODUCT_FIELDS)
 
     return {
         "product_id": cleaned["product_id"],
