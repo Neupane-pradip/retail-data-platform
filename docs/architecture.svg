@@ -54,8 +54,8 @@
   <text class="s" x="382.0" y="261" text-anchor="middle">every row</text>
   <rect x="539" y="170" width="200" height="112" rx="12" fill="#ffffff" stroke="#101418" stroke-width="1.6"/>
   <text class="h" x="639.0" y="216" text-anchor="middle">PostgreSQL</text>
-  <text class="s" x="639.0" y="242" text-anchor="middle">one transaction</text>
-  <text class="s" x="639.0" y="261" text-anchor="middle">per dataset</text>
+  <text class="s" x="639.0" y="242" text-anchor="middle">orders and items</text>
+  <text class="s" x="639.0" y="261" text-anchor="middle">in one transaction</text>
   <rect x="796" y="170" width="200" height="112" rx="12" fill="#ffffff" stroke="#101418" stroke-width="1.6"/>
   <text class="h" x="896.0" y="216" text-anchor="middle">dbt warehouse</text>
   <text class="s" x="896.0" y="242" text-anchor="middle">staging, dimensions,</text>

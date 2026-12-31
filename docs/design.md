@@ -9,14 +9,15 @@ For an overview, see the [README](../README.md).
 Follow one order through the pipeline:
 
 1. `src/main.py`: `run_pipeline` calls every step in order. Start here.
-2. `src/extract.py`: reads a CSV file.
+2. `src/extract.py`: reads a CSV file and checks its column names.
 3. `src/validate.py`: checks one order. `src/customers.py`, `src/products.py`
    and `src/order_items.py` do the same for the other files, and
    `src/fields.py` holds the checks they share.
 4. `src/integrity.py`: checks across files, such as order total against items.
 5. `src/reject.py`: saves the rejected rows with their reasons.
-6. `src/load.py`: writes orders together with their items. The other load functions are in the same
-   files as their checks, and `src/database.py` opens the connection.
+6. `src/load.py`: writes orders together with their items. The other load
+   functions are in the same files as their checks, and `src/database.py`
+   opens the connection.
 7. `src/reconcile.py`: compares the stored totals after loading.
 8. `warehouse/models/`: staging, then marts.
 
@@ -50,6 +51,8 @@ product's current catalogue price.
 - One transaction for customers, one for products, and one for orders with
   their items.
 - All four files are read and their headers checked before anything is loaded.
+  An unclosed quote also stops the run there.
+- Overlapping runs wait for each other when they load orders.
 - Duplicate protection through primary keys.
 - Newer-version updates for orders.
 - Reconciliation of stored order and item totals.
@@ -110,6 +113,8 @@ payment-event history.
 - There is no single transaction for the whole pipeline. If a run stops halfway,
   new customers and products can be stored without their orders.
 - Reconciliation detects inconsistencies after loading without undoing loads.
+- Two stray quotes on different lines merge the rows between them. The merged
+  row is rejected and reported once, but the rows inside it are lost.
 - Files are read into memory.
 - Rejection reports are replaced each run, one dataset at a time. If a run
   stops halfway, the report mixes two runs until the next complete run.
@@ -117,7 +122,7 @@ payment-event history.
 - Warehouse tables require a new dbt build after ingestion changes.
 - Separate shipping fees, additional taxes, and order-level discounts
   are not modelled.
-- This is a learning implementation rather than a production deployment.
+- This is a learning project, not a production deployment.
 
 ## Later improvements
 
