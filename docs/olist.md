@@ -1,7 +1,7 @@
 # Olist: mapping and full results
 
 How the pipeline maps the Olist dataset, and what the last full run loaded
-and rejected. To run it yourself, see the [README](../README.md#run-it-on-real-data-olist).
+and rejected. To run it yourself, see the [README](../README.md#run-it-locally).
 
 ## How Olist maps onto the model
 

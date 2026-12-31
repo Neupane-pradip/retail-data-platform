@@ -36,6 +36,10 @@ def require_fields(row: dict[str, str], fields: tuple[str, ...]) -> dict[str, st
         if "\0" in value:
             raise ValueError(f"{field} contains a NUL character")
 
+        # Two stray quotes on different lines merge the rows between them.
+        if "\n" in value or "\r" in value:
+            raise ValueError(f"{field} contains a line break")
+
         cleaned[field] = value.strip()
 
     return cleaned
@@ -43,6 +47,10 @@ def require_fields(row: dict[str, str], fields: tuple[str, ...]) -> dict[str, st
 
 def parse_money(value: str, field: str) -> Decimal:
     """Parse a non-negative amount in whole cents."""
+    # Decimal ignores underscores, so 6_90 would become 690.
+    if "_" in value:
+        raise ValueError(f"{field} must be a number")
+
     try:
         amount = Decimal(value)
     except InvalidOperation:

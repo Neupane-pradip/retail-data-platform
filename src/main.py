@@ -38,8 +38,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # Loaded before RAW_DATA_DIR is read, so that .env can set it.
 load_dotenv(PROJECT_ROOT / ".env")
 
-# RAW_DATA_DIR switches input, e.g. to data/olist; the default is the sample data.
-RAW_DIRECTORY = Path(os.environ.get("RAW_DATA_DIR", PROJECT_ROOT / "data" / "raw"))
+# src/olist.py writes the default folder; RAW_DATA_DIR reads another one.
+RAW_DIRECTORY = Path(os.environ.get("RAW_DATA_DIR", PROJECT_ROOT / "data" / "olist"))
 REJECTED_DIRECTORY = PROJECT_ROOT / "data" / "rejected"
 LOG_FILE = PROJECT_ROOT / "logs" / "pipeline.log"
 

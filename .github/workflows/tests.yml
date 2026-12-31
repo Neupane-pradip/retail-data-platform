@@ -81,12 +81,20 @@ jobs:
       - name: Run Python tests
         run: python -m unittest discover -s tests -v
 
-      - name: Load sample data and check reconciliation
+      - name: Download and convert the Olist data
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            --output data/olist-source.zip --create-dirs \
+            https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce
+          unzip -q data/olist-source.zip -d data/olist-source
+          python -m src.olist data/olist-source
+
+      - name: Load the data and check reconciliation
         run: |
           python -m src.main
           python -m src.reconcile
 
-      - name: Replay sample data and check reconciliation
+      - name: Replay the data and check reconciliation
         run: |
           python -m src.main
           python -m src.reconcile

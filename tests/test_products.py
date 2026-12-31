@@ -38,6 +38,7 @@ class TestValidateProduct(unittest.TestCase):
     def test_invalid_prices_are_rejected(self):
         examples = (
             ("abc", "current_price must be a number"),
+            ("6_90", "current_price must be a number"),
             ("NaN", "current_price must be finite"),
             ("Infinity", "current_price must be finite"),
             ("-1.00", "current_price must not be negative"),

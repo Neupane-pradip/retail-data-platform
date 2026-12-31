@@ -81,6 +81,18 @@ class TestValidateCustomer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "city contains a NUL character"):
             validate_customer(row)
 
+    def test_line_breaks_are_rejected(self):
+        # Two stray quotes on different lines merge the rows between them.
+        for value in ("Tampere\nCUST002,Oulu", "Tampere\rOulu", "Tampere\n"):
+            with self.subTest(value=value):
+                row = make_valid_customer()
+                row["city"] = value
+
+                with self.assertRaisesRegex(
+                    ValueError, "city contains a line break"
+                ):
+                    validate_customer(row)
+
     def test_non_string_values_are_rejected(self):
         for field in ("customer_id", "customer_name", "city"):
             for value in (None, 123):

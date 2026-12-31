@@ -1,6 +1,7 @@
 # Design details
 
-Data model, ingestion rules, warehouse models, sample results and limitations.
+Data model, ingestion rules, warehouse models and limitations.
+Results are in [olist.md](olist.md).
 For an overview, see the [README](../README.md).
 
 ## Where to start reading the code
@@ -89,33 +90,8 @@ are tables refreshed by dbt builds.
 The warehouse uses business IDs as dimension keys and represents current
 attributes and order status rather than historical versions.
 
-## Sample data and results
-
-All source records are synthetic.
-
-| Dataset | Records |
-|---|---:|
-| Customers | 3 |
-| Products | 5 |
-| Source orders | 8 |
-| Valid orders | 5 |
-| Rejected orders | 3 |
-| Order items | 10 |
-
-The three rejected orders contain a negative amount, an invalid date,
-and an unsupported status.
-
-| Order-status total | Value |
-|---|---:|
-| Completed | 199.99 |
-| Refunded | 74.90 |
-| Cancelled | 35.50 |
-| All statuses | 310.39 |
-
-All five order totals match their item totals.
-
 The product-sales report uses historical selling prices and includes
-only orders currently marked completed. Its total reconciles to 199.99.
+only orders currently marked completed.
 
 These values are order-status measures, not accounting revenue or
 payment-event history.
@@ -136,7 +112,7 @@ payment-event history.
 - Source status and attribute history are not retained.
 - Warehouse tables require a new dbt build after ingestion changes.
 - Separate shipping fees, additional taxes, and order-level discounts
-  are outside the sample model.
+  are not modelled.
 - This is a learning implementation rather than a production deployment.
 
 ## Later improvements
