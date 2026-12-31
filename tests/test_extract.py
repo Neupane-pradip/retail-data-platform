@@ -32,6 +32,19 @@ class TestReadCsv(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "customers.csv"):
                 read_csv(path)
 
+    def test_missing_columns_are_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "orders.csv"
+
+            for text in ("id,city\nORD001,Oulu\n", ""):
+                with self.subTest(text=text):
+                    path.write_text(text, encoding="utf-8")
+
+                    with self.assertRaisesRegex(
+                        ValueError, "orders.csv is missing columns: order_id"
+                    ):
+                        read_csv(path, ("order_id", "city"))
+
 
 if __name__ == "__main__":
     unittest.main()

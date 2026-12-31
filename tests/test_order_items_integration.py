@@ -1,21 +1,35 @@
 import os
+import threading
+import time
 import unittest
+from contextlib import redirect_stdout
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
 import psycopg
 from dotenv import load_dotenv
 
+from src import load
 from src.customers import load_customers
 from src.database import connect
-from src.load import load_orders
-from src.order_items import load_order_items
 from src.products import load_products
+from src.reconcile import check_reconciliation
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_orders(orders):
+    with connect() as connection:
+        return load.load_orders(connection, orders)
+
+
+def load_order_items(items):
+    with connect() as connection:
+        return load.load_order_items(connection, items)
 
 
 @unittest.skipUnless(
@@ -183,6 +197,100 @@ class TestOrderItemsIntegration(unittest.TestCase):
         self.assertEqual(
             self.fetch_items(), [(1, self.product_id, 4, Decimal("7.50"))]
         )
+
+    def test_failed_items_also_undo_their_order(self):
+        old_item = self.make_item()
+        load_order_items([old_item])
+
+        corrected_order = {
+            **self.order,
+            "source_updated_at": datetime(2026, 10, 16, tzinfo=timezone.utc),
+        }
+        unknown_product = {**old_item, "product_id": f"MISSING_{uuid4().hex}"}
+
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            load.load_orders_and_items([corrected_order], [unknown_product])
+
+        self.assertEqual(
+            self.fetch_items(), [(1, self.product_id, 2, Decimal("7.50"))]
+        )
+
+        # The newer version was not stored, so it still counts as a change.
+        self.assertEqual(
+            load.load_orders_and_items([corrected_order], [old_item]), (1, 1)
+        )
+
+    def test_overlapping_run_does_not_mix_versions(self):
+        with connect() as connection:
+            connection.execute(
+                "DELETE FROM public.orders WHERE order_id = %s;", (self.order_id,)
+            )
+
+        newer_order = {
+            **self.order,
+            "total_amount": Decimal("30.00"),
+            "source_updated_at": datetime(2026, 10, 16, tzinfo=timezone.utc),
+        }
+        newer_item = {**self.make_item(), "quantity": 4}
+        second_run = threading.Thread(
+            target=load.load_orders_and_items, args=([newer_order], [newer_item])
+        )
+
+        with connect() as connection:
+            load.load_orders(connection, [self.order])
+            load.load_order_items(connection, [self.make_item()])
+            second_run.start()
+            time.sleep(1)  # let the second run reach the first run's lock
+
+        second_run.join(timeout=20)
+
+        self.assertFalse(second_run.is_alive())
+        self.assertEqual(
+            self.fetch_items(), [(1, self.product_id, 4, Decimal("7.50"))]
+        )
+
+    def reconciliation_lines(self):
+        """Return what reconciliation reports about this test's order."""
+        output = StringIO()
+
+        with redirect_stdout(output):
+            try:
+                check_reconciliation()
+            except ValueError:
+                pass  # other orders in the database may fail too
+
+        return [line for line in output.getvalue().splitlines() if self.order_id in line]
+
+    def test_reconciliation_reports_an_order_without_items(self):
+        self.assertEqual(
+            self.reconciliation_lines(),
+            [
+                f"FAIL | {self.order_id} | MISSING ITEMS | "
+                "order_total=15.00 | items_total=0"
+            ],
+        )
+
+        with redirect_stdout(StringIO()), self.assertRaises(ValueError):
+            check_reconciliation()
+
+    def test_reconciliation_reports_a_wrong_total_until_it_matches(self):
+        load_order_items([{**self.make_item(), "quantity": 1}])
+
+        self.assertEqual(
+            self.reconciliation_lines(),
+            [
+                f"FAIL | {self.order_id} | TOTAL MISMATCH | "
+                "order_total=15.00 | items_total=7.50"
+            ],
+        )
+
+        with connect() as connection:
+            connection.execute(
+                "DELETE FROM public.order_items WHERE order_id = %s;", (self.order_id,)
+            )
+        load_order_items([self.make_item()])
+
+        self.assertEqual(self.reconciliation_lines(), [])
 
     def test_product_replay_is_skipped(self):
         self.assertEqual(load_products([self.product]), 0)

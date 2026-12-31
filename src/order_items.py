@@ -1,7 +1,17 @@
 """Check and load order lines."""
 
-from src.database import connect
+import psycopg
+
 from src.fields import parse_money, require_fields
+
+
+ORDER_ITEM_FIELDS = (
+    "order_id",
+    "line_number",
+    "product_id",
+    "quantity",
+    "unit_price",
+)
 
 
 # The largest value a PostgreSQL INTEGER can store.
@@ -32,15 +42,7 @@ def parse_positive_integer(value: str, field: str) -> int:
 
 def validate_order_item(row: dict[str, str]) -> dict:
     """Validate one line and convert numeric values."""
-    required_fields = (
-        "order_id",
-        "line_number",
-        "product_id",
-        "quantity",
-        "unit_price",
-    )
-
-    cleaned = require_fields(row, required_fields)
+    cleaned = require_fields(row, ORDER_ITEM_FIELDS)
 
     line_number = parse_positive_integer(
         cleaned["line_number"],
@@ -61,54 +63,49 @@ def validate_order_item(row: dict[str, str]) -> dict:
     }
 
 
-def load_order_items(items: list[dict]) -> int:
-    """Insert the lines of orders that have none yet, in one transaction.
+def load_order_items(connection: psycopg.Connection, items: list[dict]) -> int:
+    """Insert the lines of orders that have none yet. The caller commits.
 
     load_orders removes the lines of replaced orders, so an order that still
     has lines was not changed and must keep them.
     """
-    inserted_count = 0
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT DISTINCT order_id
+            FROM public.order_items
+            WHERE order_id = ANY(%s);
+            """,
+            (list({item["order_id"] for item in items}),),
+        )
+        orders_with_lines = {order_id for (order_id,) in cursor}
 
-    with connect() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT DISTINCT order_id
-                FROM public.order_items
-                WHERE order_id = ANY(%s);
-                """,
-                (list({item["order_id"] for item in items}),),
+        # One batched round trip instead of one per row; rowcount sums all rows.
+        cursor.executemany(
+            """
+            INSERT INTO public.order_items (
+                order_id,
+                line_number,
+                product_id,
+                quantity,
+                unit_price
             )
-            orders_with_lines = {order_id for (order_id,) in cursor}
+            VALUES (%s, %s, %s, %s, %s)
 
-            # One batched round trip instead of one per row; rowcount sums all rows.
-            cursor.executemany(
-                """
-                INSERT INTO public.order_items (
-                    order_id,
-                    line_number,
-                    product_id,
-                    quantity,
-                    unit_price
+            ON CONFLICT (order_id, line_number)
+            DO NOTHING;
+            """,
+            [
+                (
+                    item["order_id"],
+                    item["line_number"],
+                    item["product_id"],
+                    item["quantity"],
+                    item["unit_price"],
                 )
-                VALUES (%s, %s, %s, %s, %s)
+                for item in items
+                if item["order_id"] not in orders_with_lines
+            ],
+        )
 
-                ON CONFLICT (order_id, line_number)
-                DO NOTHING;
-                """,
-                [
-                    (
-                        item["order_id"],
-                        item["line_number"],
-                        item["product_id"],
-                        item["quantity"],
-                        item["unit_price"],
-                    )
-                    for item in items
-                    if item["order_id"] not in orders_with_lines
-                ],
-            )
-
-            inserted_count = cursor.rowcount
-
-    return inserted_count
+        return cursor.rowcount

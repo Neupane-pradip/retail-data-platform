@@ -84,8 +84,7 @@ class TestRunPipeline(unittest.TestCase):
             "REJECTED_DIRECTORY": Path(folder.name) / "rejected",
             "load_customers": self.fake_loader("customers"),
             "load_products": self.fake_loader("products"),
-            "load_orders": self.fake_loader("orders"),
-            "load_order_items": self.fake_loader("order_items"),
+            "load_orders_and_items": self.fake_load_orders_and_items,
             "store_rejections": self.fake_store_rejections,
         }
         for name, value in replacements.items():
@@ -99,6 +98,10 @@ class TestRunPipeline(unittest.TestCase):
             return len(records)
 
         return load
+
+    def fake_load_orders_and_items(self, orders, items):
+        self.loaded.update(orders=orders, order_items=items)
+        return len(orders), len(items)
 
     def fake_store_rejections(self, dataset, records, raw_record_key):
         self.rejected[dataset] = records
@@ -131,6 +134,15 @@ class TestRunPipeline(unittest.TestCase):
         self.assertEqual(len(self.loaded["order_items"]), 10)
         self.assertEqual(len(self.rejected["order_items"]), 1)
 
+    def test_conflicting_item_line_rejects_its_order(self):
+        with (self.raw / "order_items.csv").open("a", encoding="utf-8") as file:
+            file.write("\nORD001,1,PROD001,1,0.00\n")
+
+        main.run_pipeline()
+
+        self.assertEqual(self.rejected["orders"][0]["reason"], "order has a rejected item")
+        self.assertNotIn("ORD001", [o["order_id"] for o in self.loaded["orders"]])
+
     def test_rejections_of_one_rule_share_it_whatever_the_ids_look_like(self):
         with (self.raw / "order_items.csv").open("a", encoding="utf-8") as file:
             file.write("\nORD001,8,ABC,1,1.00\nORD001,9,SKU 12,1,1.00\n")
@@ -138,7 +150,11 @@ class TestRunPipeline(unittest.TestCase):
         main.run_pipeline()
 
         self.assertEqual(
-            [(r["reason"], r["rule"]) for r in self.rejected["order_items"]],
+            [
+                (r["reason"], r["rule"])
+                for r in self.rejected["order_items"]
+                if "product" in r["rule"]
+            ],
             [
                 (
                     f"product_id {product_id} is not an accepted product",
@@ -148,9 +164,21 @@ class TestRunPipeline(unittest.TestCase):
             ],
         )
         # Rules without values in the message use the message itself.
-        self.assertEqual(
-            self.rejected["orders"][0]["rule"], "total_amount must not be negative"
+        self.assertIn(
+            "total_amount must not be negative",
+            [r["rule"] for r in self.rejected["orders"]],
         )
+
+    def test_order_with_a_rejected_free_item_is_rejected_with_all_its_items(self):
+        with (self.raw / "order_items.csv").open("a", encoding="utf-8") as file:
+            file.write("\nORD001,3,PROD999,1,0.00\n")
+
+        main.run_pipeline()
+
+        self.assertEqual(self.rejected["orders"][0]["reason"], "order has a rejected item")
+        self.assertNotIn("ORD001", [o["order_id"] for o in self.loaded["orders"]])
+        self.assertNotIn("ORD001", [i["order_id"] for i in self.loaded["order_items"]])
+        self.assertEqual(len(self.rejected["order_items"]), 3)
 
     def test_repeated_rows_are_rejected_with_a_reason(self):
         for filename, row in {
@@ -184,7 +212,7 @@ class TestRunPipeline(unittest.TestCase):
         )
 
     def test_file_without_valid_records_stops_the_run(self):
-        self.edit("orders.csv", "order_id,", "id,")
+        self.edit("orders.csv", "CUST00", "CUST99")
 
         with self.assertRaisesRegex(ValueError, "orders.csv has no valid records"):
             main.run_pipeline()
@@ -193,6 +221,17 @@ class TestRunPipeline(unittest.TestCase):
         self.assertEqual(len(self.rejected["orders"]), 8)
         self.assertNotIn("orders", self.loaded)
         self.assertNotIn("order_items", self.loaded)
+
+    def test_wrong_header_stops_the_run_before_anything_is_loaded(self):
+        self.edit("order_items.csv", "order_id,", "id,")
+
+        with self.assertRaisesRegex(
+            ValueError, "order_items.csv is missing columns: order_id"
+        ):
+            main.run_pipeline()
+
+        self.assertEqual(self.loaded, {})
+        self.assertEqual(self.rejected, {})
 
 
 if __name__ == "__main__":
