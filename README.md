@@ -8,12 +8,11 @@
 - **Built:** Validated ingestion → PostgreSQL → dbt warehouse, with CI.
 - **Proof:** 111k real order lines loaded in about 45 s; 576 orders with
   mismatched payments caught; 66 dbt tests pass.
-  See [Run it on real data](#run-it-on-real-data-olist).
+  See [Data and results](#data-and-results).
 
 ![Results on real data: 98.6% of 99,441 orders passed every check. 1,352 were rejected: 775 have no items, 576 have a payment that does not match the items, and 1 has no payment. Accepted orders per month peak at 7,380 in November 2017](docs/results.png)
 
-A data engineering learning project. It runs on a small sample dataset
-and on the real [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+A data engineering learning project. It runs on the real [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 e-commerce dataset (about 100k orders). It covers ingestion, relational
 modelling, data quality, warehouse transformations, reporting, and
 continuous integration.
@@ -81,11 +80,17 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 
-# 4. Load the sample data and check that totals match
+# 4. Download the Olist data (about 45 MB) and convert it (writes data/olist/)
+New-Item -ItemType Directory -Force data
+Invoke-WebRequest https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce -OutFile data/olist-source.zip
+Expand-Archive data/olist-source.zip -DestinationPath data/olist-source
+python -m src.olist data/olist-source
+
+# 5. Load it and check that totals match
 python -m src.main
 python -m src.reconcile
 
-# 5. Run the tests (RUN_DB_TESTS=1 includes the database tests)
+# 6. Run the tests (RUN_DB_TESTS=1 includes the database tests)
 $env:RUN_DB_TESTS = "1"
 Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1])" $matches[2] } }
 python -m unittest discover -s tests
@@ -113,28 +118,11 @@ a newer version adds a file there, run that file once, for example:
 Get-Content sql/010_add_rejection_rule.sql | docker exec -i retail-postgres sh -c 'psql -v ON_ERROR_STOP=1 -U $POSTGRES_USER -d $POSTGRES_DB'
 ```
 
-## Run it on real data (Olist)
+## Data and results
 
-The sample CSVs are tiny. The pipeline also runs on the
-[Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce):
-about 100k real, anonymised marketplace orders from 2016–2018.
+The [Olist Brazilian E-Commerce dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+has about 100k real, anonymised marketplace orders from 2016–2018.
 Data by Olist, licensed CC BY-NC-SA 4.0. It is not stored in this repository.
-
-```powershell
-# Download and unpack (about 45 MB)
-Invoke-WebRequest https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce -OutFile data/olist-source.zip
-Expand-Archive data/olist-source.zip -DestinationPath data/olist-source
-
-# Convert to the pipeline's CSV format (writes data/olist/), then load
-python -m src.olist data/olist-source
-$env:RAW_DATA_DIR = "data/olist"
-python -m src.main
-python -m src.reconcile
-```
-
-Start from an empty database (`docker compose down -v`) so sample rows
-are not mixed in. Run `Remove-Item env:RAW_DATA_DIR` to go back to the sample data.
-To keep the setting, put `RAW_DATA_DIR=data/olist` in `.env` instead.
 
 ### Results of the last full run
 
@@ -154,15 +142,14 @@ to rejected orders. Mapping rules and details: [docs/olist.md](docs/olist.md).
 Python tests cover validation, duplicate deliveries, stale updates,
 corrected orders, rollback, reconciliation, and the main flow. dbt tests check keys, relationships,
 allowed statuses, and totals. On every pull request and on `main`, GitHub Actions runs the
-whole chain on a temporary PostgreSQL database and loads the sample
-files twice to check that replays are safe.
+whole chain on a temporary PostgreSQL database. It downloads the Olist
+data and loads it twice to check that replays are safe.
 
 ## Project files
 
 | Location | Purpose |
 |---|---|
 | src/ | Python ingestion and reconciliation |
-| data/raw/ | Synthetic source files |
 | sql/ | Schema migrations, run in name order |
 | sql/reports/ | SQL report queries |
 | requirements.txt | Python packages for the pipeline |

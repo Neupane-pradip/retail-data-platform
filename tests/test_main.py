@@ -1,7 +1,6 @@
 import importlib
 import logging
 import os
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +9,43 @@ from unittest.mock import patch
 from src import main
 
 
-SAMPLE_DIRECTORY = main.PROJECT_ROOT / "data" / "raw"
+# Made-up rows, including errors that the real data does not contain.
+SOURCE_FILES = {
+    "customers.csv": """\
+customer_id,customer_name,city
+CUST001,Aino Example,Tampere
+CUST002,Mika Example,Helsinki
+CUST003,Sara Example,Turku""",
+    "products.csv": """\
+product_id,product_name,category,current_price
+PROD001,Filter Coffee,Groceries,6.90
+PROD002,Oat Drink,Groceries,2.50
+PROD003,Notebook,Stationery,4.90
+PROD004,Desk Lamp,Home,29.90
+PROD005,USB Cable,Electronics,9.90""",
+    "orders.csv": """\
+order_id,customer_id,order_date,total_amount,status,source_updated_at
+ORD001,CUST001,2026-10-01,49.90,refunded,2026-10-15T14:00:00+00:00
+ORD002,CUST002,2026-10-01,120.00,completed,2026-10-01T12:00:00+00:00
+ORD003,CUST001,2026-10-02,35.50,cancelled,2026-10-02T13:00:00+00:00
+ORD004,CUST003,2026-10-02,79.99,completed,2026-10-02T14:00:00+00:00
+ORD005,CUST002,2026-10-03,25.00,refunded,2026-10-03T15:00:00+00:00
+ORD006,CUST004,2026-10-04,-10.00,completed,2026-10-04T10:00:00+00:00
+ORD007,CUST005,2026-02-30,30.00,completed,2026-10-04T11:00:00+00:00
+ORD008,CUST006,2026-10-04,40.00,unknown,2026-10-04T12:00:00+00:00""",
+    "order_items.csv": """\
+order_id,line_number,product_id,quantity,unit_price
+ORD001,1,PROD004,1,29.90
+ORD001,2,PROD005,2,10.00
+ORD002,1,PROD004,4,30.00
+ORD003,1,PROD001,5,6.10
+ORD003,2,PROD002,2,2.50
+ORD004,1,PROD004,2,29.90
+ORD004,2,PROD005,1,9.90
+ORD004,3,PROD001,1,6.90
+ORD004,4,PROD002,1,3.39
+ORD005,1,PROD003,5,5.00""",
+}
 
 
 class TestRawDirectory(unittest.TestCase):
@@ -28,13 +63,15 @@ class TestRawDirectory(unittest.TestCase):
 
 
 class TestRunPipeline(unittest.TestCase):
-    """Run the whole flow on the sample files, with database writes replaced."""
+    """Run the whole flow on small made-up files, with database writes replaced."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.raw = Path(folder.name) / "raw"
-        shutil.copytree(SAMPLE_DIRECTORY, self.raw)
+        self.raw.mkdir()
+        for filename, text in SOURCE_FILES.items():
+            (self.raw / filename).write_text(text, encoding="utf-8")
 
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
@@ -72,7 +109,7 @@ class TestRunPipeline(unittest.TestCase):
         self.assertIn(old, text)
         path.write_text(text.replace(old, new), encoding="utf-8")
 
-    def test_sample_files_load_and_reject_the_expected_records(self):
+    def test_valid_records_load_and_invalid_ones_are_rejected(self):
         main.run_pipeline()
 
         self.assertEqual(
