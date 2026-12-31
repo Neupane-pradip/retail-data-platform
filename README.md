@@ -12,8 +12,9 @@
 
 ![Results on real data: 98.6% of 99,441 orders passed every check. 1,352 were rejected: 775 have no items, 576 have a payment that does not match the items, and 1 has no payment. Accepted orders per month peak at 7,380 in November 2017](docs/results.png)
 
-A data engineering learning project. It runs on the real [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
-e-commerce dataset (about 100k orders). It covers ingestion, relational
+This is a data engineering learning project. It runs on the real
+[Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+e-commerce dataset (about 100k orders) and covers ingestion, relational
 modelling, data quality, warehouse transformations, reporting, and
 continuous integration.
 
@@ -21,10 +22,9 @@ continuous integration.
 
 ## Why I did this project
 
-A sales report is only as good as the data behind it. I wanted to learn how
-to build the whole path from raw files to a report I can trust, and to be
-able to say which rows were left out and why. So bad rows are never dropped
-silently: each one is saved with its reason and counted.
+I wanted to learn how to build the whole path from raw files to a sales
+report I can trust, and to be able to say which rows were left out and why.
+So each rejected row is saved with its reason and counted.
 
 ## What I found
 
@@ -48,16 +48,20 @@ In my own code:
 
 - **A corrected order kept its old items.** The order total changed but the
   item lines did not, so the totals stopped matching. They are now replaced
-  together.
+  together, in one transaction.
+- **One stray quote could hide a third of the orders.** I left one quote
+  unclosed in a copy of 3,000 real orders. Only 1,978 of the 2,969 valid
+  orders loaded, and the totals still matched. The run now stops with an error.
 - **Green tests can hide missing tests.** One commit had overwritten the
   order loading tests by mistake, and CI still passed. I restored them.
 
 ## How it works
 
-1. Read customers, products, orders, and order items from CSV.
+1. Read customers, products, orders, and order items from CSV, and check
+   the column names.
 2. Validate records and save rejection reasons to JSON reports and a
    `rejections` table.
-3. Load valid records into PostgreSQL.
+3. Load valid records into PostgreSQL, orders together with their items.
 4. Check that order totals match their item totals.
 5. Build staging views, dimensions, a fact table, a sales report, and a
    rejection-count report with dbt.
@@ -140,10 +144,11 @@ to rejected orders. Mapping rules and details: [docs/olist.md](docs/olist.md).
 ## Testing
 
 Python tests cover validation, duplicate deliveries, stale updates,
-corrected orders, rollback, reconciliation, and the main flow. dbt tests check keys, relationships,
-allowed statuses, and totals. On every pull request and on `main`, GitHub Actions runs the
-whole chain on a temporary PostgreSQL database. It downloads the Olist
-data and loads it twice to check that replays are safe.
+corrected orders, overlapping runs, rollback, reconciliation, and the main
+flow. dbt tests check keys, relationships, allowed statuses, and totals.
+On every pull request and on `main`, GitHub Actions runs the whole chain on a
+temporary PostgreSQL database. It downloads the Olist data and loads it twice
+to check that replays are safe.
 
 ## Project files
 

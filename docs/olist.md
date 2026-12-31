@@ -37,8 +37,8 @@ Why the 1,352 orders were rejected:
 610 products have no category in the source. They are loaded with the
 category `unknown`, which keeps the 1,442 orders that contain them.
 
-Load time: about 45 s for a first load on my computer. The 66 dbt tests pass on the 111,158-row
-fact table.
+A first load takes about 45 s on my computer. The 66 dbt tests pass on the
+111,158-row fact table.
 
 The same breakdown is in the warehouse as `analytics.rpt_rejection_counts`.
 IDs and amounts are left out of the reason there, so that rows group by rule:
